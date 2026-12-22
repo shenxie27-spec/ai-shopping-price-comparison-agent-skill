@@ -1,92 +1,83 @@
-# ecom-rebate · AI 找低价商品 Skill
+# AI 找低价 · 淘宝 / 拼多多比价 Agent Skill
 
-把一句话丢给 Agent：
+在手机上打开网页，直接说想买什么，AI 帮你到 **淘宝 / 天猫、拼多多** 找低价、
+同款比价，点结果按钮直接进淘宝 / 拼多多 App 下单。
 
-> 帮我找一款 50 元以内的抽纸，要便宜好用。
+> 当前启用：淘宝 / 天猫、拼多多。京东暂未启用。
+> 价格、优惠券、库存会变，最终以平台结算页为准。不自动下单、不代付款。
 
-Agent 会到 **淘宝/天猫、拼多多** 搜索、比价、挑出更适合你的商品，并返回可直接打开的购买链接。
-也可以发商品名、商品链接，甚至一张商品截图来找同款低价。
+## 手机直接用（推荐）
 
-> 当前启用：淘宝 / 天猫、拼多多；**京东暂未启用**。
-> 价格、库存、优惠券以结算页为准。这是导购搜索工具，不自动下单、不代付款。
+**打开：<https://api.solzero.top/ecom-rebate-app/>**
 
-## 能帮你找什么
+![手机页预览](mobile/preview.png)
 
-- **关键词 AI 选品**：输入商品词（如「纸巾」「牛奶」「小米14」），结合预算、品牌、规格等要求，
-  返回各平台的推荐款：券后价、原价、券额、规格、店铺、月销、综合评分和购买链接。
-- **同款低价搜索**：输入商品名或型号（如「维达抽纸 3层100抽 40包」），跨平台找同品牌、
-  同型号/同规格的更低价候选，按价格排序，并标出每平台最低的一款。
-- **商品链接一键全网搜同款**：粘贴淘宝/天猫/拼多多商品链接（可带分享文案），自动认平台和商品；
-  首个关键词命中不足时会自动换更短关键词重搜。
-- **截图识图找同款**：绑定视觉 AI API 后，发一张商品截图 → 读取平台、标题、价格、规格 →
-  直接接着搜同款/找低价。命令：`shop.mjs vision --image "<商品截图.png>"`。
-- **帮你把需求说清楚**：预算、用途、品牌、容量/数量/层数、要自营还是旗舰店……Agent 会先确认
-  这些硬条件，再比较，不会拿 24 包和 20 包硬比「谁便宜」。
-- **具体比价信息**：价格、优惠、规格、店铺类型、销量、评分依据都列出来；
-  同款还会给匹配度、同款键和能省多少钱（原链接价可知时）。
-- **购物账号可自定义**：按平台保存多个购物账号、浏览器登录态/收货信息/备注；存在本机，不上传网关。
-- **首次使用引导**：自动检查并引导绑定淘宝账号、拼多多账号、视觉 AI API，缺什么补什么。
+手机浏览器打开就行，**不用安装、不用注册、不用输入账号密码、不用 API Key**。
+可以「添加到主屏幕」当轻量 App 用。
 
-## 快速开始（普通用户）
+1. 想买什么直接输入：`抽纸`、`牛奶 整箱`、`维达抽纸 3层100抽 40包`……
+2. 看推荐：价格、券、规格、店铺、月销一目了然；可以展开「查看更多候选」。
+3. 点「去淘宝下单」或「去拼多多下单」→ 唤起手机里的 App → 选规格、确认订单、付款；
+   如果手机没反应，点「复制链接」到 App 里打开。
+4. 想找同款更低价：切到「同款比价」，粘贴商品链接或输入商品名 / 型号。
+   链接解析不出标题时，按提示补充商品标题即可。
 
-要求：**Node.js 24+**，以及能读取 `SKILL.md` 的 Agent（如 DeepSeek Harness / DSH）。
-不需要 `npm install`。
+**手机网页不需要绑定淘宝/拼多多账号**，也不会向你索要账号密码、支付密码或验证码。
+下单时用的就是你手机 App 里已登录的账号，地址和支付都在官方 App 内完成。
+（电脑端 CLI 的「购物账号 / 视觉 API」是可选增强，不是手机端的前置条件。）
 
-1. 把仓库克隆到你的 Agent 工作区 `skills` 目录：
+## 具体能找什么
 
-   ```bash
-   cd <你的工作区>/skills
-   git clone https://github.com/shenxie27-spec/ai-shopping-price-comparison-agent-skill.git ecom-rebate
-   ```
+- **关键词 AI 选品**：输入商品词，结合预算、品牌、规格等要求，在淘宝/天猫、拼多多里
+  按原软件逻辑筛选、分组、评分；每个平台给出推荐款：券后价、原价、券额、规格、店铺、
+  月销、推荐理由和购买链接。
+- **同款低价搜索**：输入商品名或型号（如「维达 抽纸 3层100抽 40包」），跨平台找同品牌、
+  同型号/同规格的低价候选，按价格从低到高排序，标出每平台最低的一款。
+- **商品链接一键全网搜同款**：粘贴淘宝/天猫、拼多多商品链接（可带分享文案），自动识别
+  平台和商品；关键词命中不足时自动换更短关键词重搜。
+- **查看更多候选**：每个平台推荐之外，原软件 shortlist 里的更多候选可以点「获取购买链接」
+  再跳去 App。
+- **截图识图找同款（电脑/Agent 增强）**：绑定视觉 AI API 后可用
+  `shop.mjs vision --image "<截图.png>"` 读取图片里的商品标题、价格、规格，再拿去搜同款。
+- **购物账号自定义（电脑/Agent 增强）**：按平台保存多个账号的浏览器登录态、收货信息、
+  备注；存本机，不上传。
 
-2. 连接公共选品网关（只需做一次，写入你的 `~/.dsh-ecom-rebate/client.json`）：
+## 为什么手机端会流畅
 
-   ```bash
-   node ecom-rebate/scripts/shop.mjs connect \
-     --url "https://api.solzero.top/ecom-rebate-api" \
-     --token "b58a00395f78a013da7b3771abd9989120dfddcaf5b9f2d9"
-   ```
+- 手机网页是纯静态的轻页面，不跑 Node、不装依赖；算力在服务端，手机只负责输入和展示。
+- 首次引导是「3 步卡片」，不需要填账号信息。
+- 输入框 16px 字号、按钮 ≥ 50px 高、底部安全区、慢网络有等待提示；
+  搜索时只有结果区域刷新。
+- 结果卡片里的「去淘宝下单 / 去拼多多下单」是直链按钮，点开由淘宝/拼多多 App
+  接管后续流程；也提供「复制链接」兜底。
+- 支持把搜索词放进链接：`?q=抽纸` 打开就直接搜；`?same=商品名` 直接做同款比价。
 
-   这是公开的只读选品网关，带每 IP 限流；以后如果换令牌，以本 README 为准。
-   也可以不使用公共网关，自己按 [references/setup.md](references/setup.md) 部署。
+手机页源码在 [mobile/](mobile/)：一个 HTML + CSS + JS，部署在
+`https://api.solzero.top/ecom-rebate-app/`。
 
-3. **首次使用先完成三项绑定**（只存你的电脑，不发网关、不上 GitHub；Agent 会主动询问）：
+## 也可以给 Agent / 电脑用（Skill）
 
-   - **淘宝 / 天猫账号**：显示名 + 账号标识 + 已登录的浏览器资料目录或你自己的 cookie 文件路径；
-   - **拼多多账号**：同上；
-   - **具有视觉能力的 AI API**：Base URL + 支持图片输入的模型名 + 你自己的 API Key。
+要求：**Node.js 24+**，能读取 `SKILL.md` 的 Agent（如 DeepSeek Harness / DSH）。
 
-   **不会索要密码、支付密码或验证码。** 在完成前 `search/same` 会被 `ONBOARDING_REQUIRED` 拦住。
-   完整询问话术和步骤见 [references/onboarding.md](references/onboarding.md)，
-   API 推荐见 [references/vision-api.md](references/vision-api.md)。
+```bash
+cd <你的工作区>/skills
+git clone https://github.com/shenxie27-spec/ai-shopping-price-comparison-agent-skill.git ecom-rebate
 
-   ```powershell
-   # 绑定账号（登录态用浏览器资料目录最佳；也可以 --cookie-file）
-   node ecom-rebate/scripts/shop.mjs accounts add --platform taobao --name "我的淘宝号" --login "138****1234" --browser-profile "<Chrome profile 目录>" --default
-   node ecom-rebate/scripts/shop.mjs accounts add --platform pdd --name "我的拼多多号" --login "拼多多昵称" --browser-profile "<Chrome profile 目录>" --default
-   # 绑定视觉 AI API（推荐阿里云百炼通义千问 VL；模型名以控制台为准）
-   $env:VISION_API_KEY = "<你自己的 key>"
-   node ecom-rebate/scripts/shop.mjs onboarding vision --base-url "https://dashscope.aliyuncs.com/compatible-mode/v1" --model "qwen-vl-max" --api-key-env VISION_API_KEY --verify
-   node ecom-rebate/scripts/shop.mjs onboarding status   # completed:true 后才能搜索
-   ```
+node ecom-rebate/scripts/shop.mjs connect \
+  --url "https://api.solzero.top/ecom-rebate-api" \
+  --token "b58a00395f78a013da7b3771abd9989120dfddcaf5b9f2d9"
 
-4. 直接和 Agent 说话，或输入 `/ecom-rebate`：
+node ecom-rebate/scripts/shop.mjs search "抽纸"
+node ecom-rebate/scripts/shop.mjs same "维达 抽纸 3层100抽 40包"
+```
 
-   ```text
-   用 ecom-rebate 帮我找便宜的抽纸，预算 50
-   ```
+公共网关公开只读、带每 IP 限流；换令牌时以 README 为准。手机端和 Agent 端用同一个网关。
 
-   也可以自己跑命令：
+电脑/Agent 端首次可以可选地运行 `shop.mjs onboarding status` 配置购物账号和视觉 API
+（都需要用户自己的信息，**不是搜索前置条件**）。字段和步骤见
+[references/onboarding.md](references/onboarding.md) 与 [references/vision-api.md](references/vision-api.md)。
 
-   ```bash
-   node ecom-rebate/scripts/shop.mjs search "抽纸"
-   node ecom-rebate/scripts/shop.mjs same "维达 抽纸 3层100抽 40包"
-   node ecom-rebate/scripts/shop.mjs same "https://mobile.yangkeduo.com/goods.html?goods_id=881811802539" --title "商品标题"
-   node ecom-rebate/scripts/shop.mjs vision --image "<商品截图.png>"
-   node ecom-rebate/scripts/shop.mjs status
-   ```
-
-## 返回里怎么认
+## 返回里怎么认（Agent / 开发者）
 
 | 字段 | 含义 |
 |---|---|
@@ -96,60 +87,60 @@ Agent 会到 **淘宝/天猫、拼多多** 搜索、比价、挑出更适合你�
 | `score` | 原软件 `scoreProduct` 综合分（按原逻辑，未改权重） |
 | `buyUrl` | 可直接打开的商品链接（服务端统一生成，带 `seal` 可校验；原样使用） |
 | `seal` / `linkGuard` | 链接封签与网关校验信息；用 `shop.mjs verify ...` 可复核 |
-| `matchLevel` / `matchScore` / `matchKey` | 同款搜索结果：用原 `normalize.ts` 的同款键判定 |
+| `matchLevel` / `matchScore` / `matchKey` | 同款搜索：用原 `normalize.ts` 的同款键判定 |
 
-- 有 `buyUrl` 就用它；只有商品信息、没有 `buyUrl` 时不要自己拼链接。
-- `picks` 是主结果：原软件筛选/分组/评分选出的每平台 winner；`candidates` 可供进一步挑选。
-- 字段和同款规则细节见 [references/selection.md](references/selection.md)；
-  Agent 主说明见 [SKILL.md](SKILL.md)，其他细节在 [references/](references/)。
+有 `buyUrl` 就用它；只有商品信息、没有 `buyUrl` 时不要自己拼链接。
+完整字段和同款规则见 [references/selection.md](references/selection.md)，
+Agent 主说明见 [SKILL.md](SKILL.md)。
 
 ## 安全与隐私
 
-- 服务端的渠道密钥和转链配置不在本仓库、也不在客户端；客户端只拿一个不透明网关 token。
-- 网关只收白名单字段；传入 `pid`、`buyUrl`、`apiKey` 这类会改变链接来源的字段会被
-  `OWNER_FIELD_LOCKED` 拒绝。服务端签名配置固定了链接生成方式，返回的 `buyUrl` 带封签
-  `seal`，可 `verify` 复核是否被改动。
-- 公共网关由项目维护者托管，能看到请求的搜索词和来源 IP；不要把敏感信息写进搜索词。
-- 购物账号存在用户自己的 `~/.dsh-ecom-rebate/accounts.json`，**不会发给网关**；
-  视觉 API Key 存在本机 `onboarding.json`（600 权限），图片只发给用户绑定的视觉 API。
+- 手机网页不需要账号密码，不保存登录态；搜索词和请求会到公共网关（能看到搜索词和来源 IP），
+  不要把敏感信息写进搜索词。
+- 服务端的渠道密钥和转链配置不在仓库、也不在客户端；客户端只拿一个不透明网关 token。
+- 网关只收白名单字段；传入 `pid`、`buyUrl`、`apiKey` 这类字段会被 `OWNER_FIELD_LOCKED` 拒绝。
+  返回的 `buyUrl` 带 `seal`，可 `verify` 复核是否被改动。
 - 不自动下单、不绕过平台登录/风控；付款前由你自己确认。
+- 电脑端可选账号 / 视觉 API Key 存在本机 `~/.dsh-ecom-rebate/`，不会发给网关。
 
-更技术性的安全说明见 [references/security.md](references/security.md)。
+技术细节见 [references/security.md](references/security.md)。
 
 ## 原软件逻辑复用
 
-核心选品逻辑来自已有的比价后端，**按原文复制**到
-`vendor/loyalty-backend/src/`，未改评分/字段映射：
-`agent/compare.ts`、`agent/normalize.ts`、`agent/llm.ts`、`platforms/haodanku.ts`、
-`platforms/dataoke.ts`、`platforms/mock.ts`、`platforms/registry.ts`、`config.ts`。
-SHA-256 与来源见 [MANIFEST.json](vendor/loyalty-backend/MANIFEST.json)。
+核心选品逻辑来自已有的比价后端，**按原文复制**到 `vendor/loyalty-backend/src/`，
+未改评分/字段映射：`agent/compare.ts`、`agent/normalize.ts`、`agent/llm.ts`、
+`platforms/haodanku.ts`、`platforms/dataoke.ts`、`platforms/mock.ts`、
+`platforms/registry.ts`、`config.ts`。SHA-256 见
+[MANIFEST.json](vendor/loyalty-backend/MANIFEST.json)。
 
-原软件没有的新增部分：链接签名/封签校验、网关、同款搜索外壳、购物账号、
-视觉识图与一键 onboarding。
+原软件没有的新增部分：手机网页、链接签名/封签校验、网关、同款搜索外壳、购物账号、
+视觉识图与可选 onboarding。
 
-## 自己部署服务端
+## 自己部署
 
-1. 用原软件 `.env` 一键生成服务端签名配置（当前启用的平台是 `taobao,pdd`）：
+1. 用 `.env` 一键生成服务端签名配置（当前启用 `taobao,pdd`）：
 
    ```bash
    node scripts/shop.mjs setup --from-env "<原软件 backend/.env>" --owner-name "购物助手" --platforms taobao,pdd
    ```
 
-2. 把 `scripts/`、`vendor/` 和 `~/.dsh-ecom-rebate/{owner.lock.json,owner.secret.json}` 放到服务器；
+2. 把 `scripts/`、`vendor/`、`~/.dsh-ecom-rebate/{owner.lock.json,owner.secret.json}` 放到服务器；
    设置 `DSH_ECOM_REBATE_HOST=127.0.0.1`、`DSH_ECOM_REBATE_PORT=8793`、
-   `DSH_ECOM_REBATE_TOKEN=<随机令牌>`（可选 `DSH_ECOM_REBATE_RATE_LIMIT=30` 每 IP 每分钟），
-   再用 HTTPS 反代暴露（例如 Caddy `handle_path /ecom-rebate-api/*`）。
-   模板见 [deploy/](deploy/)。**绝不能把 owner.secret.json 提交到 GitHub。**
-3. 用户侧：`shop.mjs connect --url <网关URL> --token <令牌>`。
+   `DSH_ECOM_REBATE_TOKEN=<随机令牌>`（可选 `DSH_ECOM_REBATE_RATE_LIMIT=30`），
+   再用 HTTPS 反代暴露。手机页 `mobile/` 是静态文件，放到同域名的
+   `/var/www/ecom-rebate-app/`，Caddy `handle_path /ecom-rebate-app/*` 指过去即可。
+   见 [deploy/](deploy/)。**绝不能把 owner.secret.json 提交到 GitHub。**
+3. 用户侧：手机打开 `/ecom-rebate-app/`；Agent 侧 `shop.mjs connect --url <网关URL> --token <令牌>`。
 
 ## 已知限制
 
-- 京东当前返回好单库 `暂无权限`，所以先不启用；以后在好单库后台开通授权后，
-  `setup --from-env <env> --platforms taobao,jd,pdd --force` 即可恢复。
-- 拼多多 H5 商品链接只有数字 goods_id 时，标题可能解析不到：请带 `--title "商品标题"`
-  重试（或让 Agent 用浏览器读标题）。
+- 京东当前未启用；在好单库后台开通授权后，`setup --from-env <env> --platforms taobao,jd,pdd --force`
+  可恢复。
+- 拼多多 H5 商品链接只有数字 goods_id 时，标题可能解析不到：手机端「同款比价」里补充
+  商品标题即可；Agent 侧带 `--title "商品标题"`。
 - 拼多多/淘宝展示价可能只是最低 SKU 价，不保证同规格；下单前核对所选规格与结算页。
-- 这是推荐与比价工具，不保证「全网最低」；价格和库存随时变化。
+- 手机网页暂未接入截图识图（用电脑端 `shop.mjs vision --image`）；不保证「全网最低」。
+- 不能自动完成付款；跳转到 App 后的操作由用户自己确认。
 
 ## License
 

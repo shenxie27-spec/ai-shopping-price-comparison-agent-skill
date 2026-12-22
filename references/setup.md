@@ -102,10 +102,32 @@ node "skills\ecom-rebate\scripts\shop.mjs" setup --from-env "<env路径>" --plat
 会失效（链接本身仍可打开，只是不能通过 `verify`）。**更新后请重新搜索取新链接。**
 不要直接手改 `owner.lock.json` 或 `owner.secret.json`——签名或指纹对不上会被网关拒绝。
 
-## 5. 分享给其他用户（远程模式）
+## 5. 分享给其他用户（手机网页优先）
 
 **推荐做法是服务提供者托管网关，用户只拿到 URL + token。不要把 `owner.secret.json`
 或含密钥的 skill 文件夹发给用户。**
+
+### 手机用户：直接发网页，不用安装
+
+**<https://api.solzero.top/ecom-rebate-app/>**
+
+`mobile/` 是纯静态页面（HTML/CSS/JS），和网关同域名即可免 CORS。当前参考部署是
+把 `mobile/` 复制到 `/var/www/ecom-rebate-app/`，在 `api.solzero.top` 的 Caddy block 中加：
+
+```caddyfile
+handle_path /ecom-rebate-app/* {
+    root * /var/www/ecom-rebate-app
+    try_files {path} /index.html
+    file_server
+}
+```
+
+`mobile/config.js` 里放同域公开网关地址和只读 token。手机用户**不用** `connect`、
+不用 `accounts`、不用视觉 API、也不用 `onboarding`；打开网页就能搜。页面首次有
+3 步引导，并支持 `?q=抽纸` / `?same=商品名` 直接搜索。部署细节见
+[mobile/README.md](../mobile/README.md)。
+
+### 电脑 / Agent 用户：远程 CLI
 
 服务端（Node 24+，需要整个 `skills/ecom-rebate` 目录含 `vendor/`，以及自己的状态目录）：
 
@@ -121,15 +143,13 @@ node "skills\ecom-rebate\scripts\shop.mjs" start
 
 ```powershell
 node "skills\ecom-rebate\scripts\shop.mjs" connect --url "https://你的网关域名" --token "令牌"
-node "skills\ecom-rebate\scripts\shop.mjs" onboarding status
 node "skills\ecom-rebate\scripts\shop.mjs" search "抽纸"
 ```
 
 `connect` 会把地址+token 写到该用户自己的 `~/.dsh-ecom-rebate/client.json`；
 他的购物账号 `accounts.json` 只存在他的电脑，不会发到网关。
-**远程用户首次使用必须按 [onboarding.md](onboarding.md) 完成淘宝/拼多多账号 +
-视觉 AI API 绑定，`shop.mjs onboarding status` 显示 completed 前搜索会被
-`ONBOARDING_REQUIRED` 拦住。**
+**搜索不需要先绑定账号或视觉 API**；`accounts` / `vision` 是可选增强，不再阻断
+`search/same/link`。`shop.mjs onboarding status` 只用于查看这些可选配置。
 远程模式下返回的 `buyUrl` 仍由服务端的已签名配置在网关内生成，用户不能改。
 
 网关 `/health` 不需要 token，所以不要把敏感信息放进 ownerName。
@@ -145,7 +165,7 @@ node "skills\ecom-rebate\scripts\shop.mjs" search "抽纸"
 | `search` 返回的 `warnings` 含 `暂无权限` | 按提示去好单库开放平台开通对应平台授权；无需重装 skill。 |
 | `GATEWAY_START_FAILED` | 读 `~\.dsh-ecom-rebate\gateway.log`；多为端口占用或签名配置校验失败。 |
 | `OWNER_LOCK_INVALID` | 重新 `setup --from-env <env> --force`，别手改 lock/secret。 |
-| `ONBOARDING_REQUIRED` | 用户还没绑定淘宝账号、拼多多账号和视觉 AI API，读 [onboarding.md](onboarding.md)。 |
+| `VISION_NOT_BOUND` | 可选增强没配：用户想用截图识图才需要按 [onboarding.md](onboarding.md) 绑定视觉 API，关键词搜索不受影响。 |
 | `EADDRINUSE` | 换 `DSH_ECOM_REBATE_PORT`（本地和客户端需一致）。 |
 | 中文乱码 / 命令找不到 | 用 Node 24+；PowerShell 中参数含空格要用引号。 |
 

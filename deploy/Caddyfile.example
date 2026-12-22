@@ -4,7 +4,13 @@
 #       reverse_proxy 127.0.0.1:8793
 #   }
 #
+#   handle_path /ecom-rebate-app/* {
+#       root * /var/www/ecom-rebate-app
+#       try_files {path} /index.html
+#       file_server
+#   }
+#
 # then: caddy validate --config /etc/caddy/Caddyfile && caddy reload --config /etc/caddy/Caddyfile
 # Public health: https://api.example.com/ecom-rebate-api/health
+# Mobile page: https://api.example.com/ecom-rebate-app/
 # Clients: shop.mjs connect --url https://api.example.com/ecom-rebate-api --token ...
-

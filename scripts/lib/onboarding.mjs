@@ -1,17 +1,20 @@
 import { readJson, runtimeDir, runtimePaths } from "./common.mjs";
 import { visionStatus } from "./vision.mjs";
 
-export const REQUIRED_ACCOUNT_PLATFORMS = ["taobao", "pdd"];
+export const OPTIONAL_ACCOUNT_PLATFORMS = ["taobao", "pdd"];
 
 function hasBinding(account) {
   return Boolean(account && account.enabled !== false && (account.login || account.browserProfile || account.cookieFile));
 }
 
-/** Computed from the user's own local accounts.json + onboarding.json. Never sent to the gateway. */
+/**
+ * Optional enhanced setup for the CLI skill (accounts + vision API).
+ * Search itself never requires these. They are local and never sent to the gateway.
+ */
 export function onboardingStatus(dir = runtimeDir()) {
   const accounts = readJson(runtimePaths(dir).accounts, { accounts: [] }).accounts || [];
   const byPlatform = {};
-  for (const platform of REQUIRED_ACCOUNT_PLATFORMS) {
+  for (const platform of OPTIONAL_ACCOUNT_PLATFORMS) {
     const list = accounts.filter((a) => a.platform === platform && hasBinding(a));
     const def = list.find((a) => a.default) || list[0] || null;
     byPlatform[platform] = {
@@ -29,11 +32,13 @@ export function onboardingStatus(dir = runtimeDir()) {
   if (!vision.bound) missing.push("具有视觉能力的 AI API");
   return {
     ok: true,
+    required: false,
+    optional: true,
     completed: missing.length === 0,
-    requiredPlatforms: REQUIRED_ACCOUNT_PLATFORMS,
+    optionalPlatforms: OPTIONAL_ACCOUNT_PLATFORMS,
     accounts: byPlatform,
     vision,
     missing,
+    note: "以上都是可选增强；搜索不需要绑定账号或视觉 API。手机用户直接打开 https://api.solzero.top/ecom-rebate-app/ 即可使用。",
   };
 }
-

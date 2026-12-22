@@ -1,7 +1,7 @@
 ---
 name: ecom-rebate
-version: 1.0.0
-description: "AI 找低价商品与同款比价助手：在淘宝/天猫、拼多多快速搜索便宜好用的商品，支持关键词选品、同款低价、商品链接一键全网搜、商品截图识图找同款，并返回可直接打开的商品链接。首次使用引导绑定淘宝/拼多多账号与视觉 AI API。触发：/ecom-rebate、帮我找便宜好用的、找最低价、淘宝比价、拼多多比价、全网比价、低价商品链接、同款低价、一键全网搜索、发链接找同款、截图找同款、AI 选品、购物助手、购物账号设置。"
+version: 1.1.0
+description: "AI 找低价商品与同款比价助手：在淘宝/天猫、拼多多快速搜索便宜好用的商品，支持关键词选品、同款低价、商品链接一键全网搜、商品截图识图找同款，并返回可直接打开的商品链接。手机可直接打开 https://api.solzero.top/ecom-rebate-app/ 使用；账号与视觉 API 均为可选增强。触发：/ecom-rebate、帮我找便宜好用的、找最低价、淘宝比价、拼多多比价、全网比价、低价商品链接、同款低价、一键全网搜索、发链接找同款、截图找同款、AI 选品、购物助手、购物账号设置。"
 ---
 
 # ecom-rebate — AI 找低价商品 / 同款低价 / 购物选品
@@ -11,8 +11,9 @@ description: "AI 找低价商品与同款比价助手：在淘宝/天猫、拼�
 当前启用平台以 `status.owner.platforms` 为准，现在只有 **taobao、pdd**；**京东暂未启用**。
 
 > `{SKILL_DIR}` = 本文件所在目录（即 `skills/ecom-rebate`）。
-> 命令在 PowerShell / bash 可运行，需要 **Node.js 24+**。首次使用先读
-> [references/onboarding.md](references/onboarding.md) 和 [references/vision-api.md](references/vision-api.md)。
+> 手机用户直接打开 <https://api.solzero.top/ecom-rebate-app/>（不用安装、不用账号密码）。
+> 命令在 PowerShell / bash 可运行，需要 **Node.js 24+**。账号和视觉 API 都是可选增强，
+> 见 [references/onboarding.md](references/onboarding.md) 和 [references/vision-api.md](references/vision-api.md)。
 
 ---
 
@@ -48,7 +49,7 @@ description: "AI 找低价商品与同款比价助手：在淘宝/天猫、拼�
 `vendor/loyalty-backend/MANIFEST.json`。搜索选品直接调用原 `parseIntentRules` +
 `compareProducts`（原渠道过滤、同规格分组、TOP5、scoreProduct、summary），转链直接调
 原 `adapter.convert`。**不要另起一套评分/字段映射。**
-新加的只有：链接签名校验/封签、网关、同款搜索外壳、购物账号、视觉识图与 onboarding。
+新加的只有：手机网页、链接签名校验/封签、网关、同款搜索外壳、购物账号、视觉识图与可选 onboarding。
 
 ---
 
@@ -68,33 +69,34 @@ node "{SKILL_DIR}\scripts\shop.mjs" status
 
 ---
 
-## 第 0.5 步：远程用户首次使用先完成绑定（强制）
+## 第 0.5 步：手机用户优先（直接给网页）
 
-若你是 `connect` 公共网关的普通用户，或 `search/same/link` 返回
-`ONBOARDING_REQUIRED`：**先完成三项绑定，再搜索**。先运行：
+当用户说「在手机上用」「手机怎么用」「有没有网页版」，**直接把网页发给他**：
 
-```powershell
-node "{SKILL_DIR}\scripts\shop.mjs" onboarding status
-```
+**<https://api.solzero.top/ecom-rebate-app/>**
 
-`completed:false` → 读 [references/onboarding.md](references/onboarding.md)，
-用 `ask_user_question`（没有就正文里分步问）让用户绑定：
+- **不用安装、不用登录、不用输入淘宝/拼多多账号密码、不用 API Key**。
+- 在手机浏览器打开即可，也可以「添加到主屏幕」。
+- 首次打开有 3 步引导。核心流程：输入「抽纸」等 → 看推荐 → 点
+  「去淘宝下单 / 去拼多多下单」→ 在淘宝/拼多多 App 内选规格、确认订单、付款。
+- 页面的「同款比价」可以粘贴商品链接或输入商品名/型号；链接读不出标题时，让用户补充商品标题。
+- 手机网页和 CLI 共用同一个公共网关；手机网页暂不支持截图识图。
 
-1. **淘宝/天猫账号** + **拼多多账号**：要一个显示名、账号标识、登录态来源
-   （已登录的浏览器资料目录，或用户自备 cookie 文件路径）；可选收货信息。
-   **绝不索要密码/支付密码/验证码。** 用 `shop.mjs accounts add --platform ...` 保存，设 `--default`。
-2. **具有视觉能力的 AI API**：问用户选哪家，收集 Base URL、支持图片输入的模型名、
-   用户自己的 API Key；用 `shop.mjs onboarding vision --base-url ... --model ... --api-key-env VAR --verify`
-   保存。推荐清单见 [references/vision-api.md](references/vision-api.md)（首选阿里云百炼通义千问 VL，
-   其次火山方舟豆包视觉、智谱 GLM-V；已有 DeepSeek 视觉配置也可用）。
+### 可选增强设置（不是搜索的前置条件）
 
-每绑定完一项再运行 `onboarding status`；`completed:true` 之后才能 `search`/`same`。
-不得在未完成时绕过、伪造或把用户 key 发给网关。远程 `search/same/link` 会被
-`ONBOARDING_REQUIRED` 拦住，`error.details.onboarding.missing` 会告诉你还缺什么。
+`accounts` 和 `vision` 都是可选功能；**不要因为它们没配而拦搜索**，也不要主动让手机用户配置。
 
-**用户发来商品截图/图片**：在视觉 API 已绑定时，把图片保存到本机路径，运行
-`shop.mjs vision --image "<图片路径>" --prompt "读取商品标题/价格/规格，并给搜索关键词"`，
-再把识别出的文字用于 `search`/`same`。图片只发给用户绑定的那个视觉 API，不经过选品网关。
+- **截图识图（电脑端）** 需要视觉 API：运行 `shop.mjs onboarding status` 看 `vision.bound`。
+  未绑定时读 [references/onboarding.md](references/onboarding.md) / [references/vision-api.md](references/vision-api.md)，
+  只询问会用截图识图的用户。绑定：
+  `shop.mjs onboarding vision --base-url ... --model ... --api-key-env VAR --verify`。
+- **购物账号**只在电脑端浏览器自动化时有用；搜索不需要。需要时运行 `shop.mjs accounts add ...`；
+  登录态用浏览器资料目录或用户自备 cookie 文件；**绝不索要密码/支付密码/验证码**。
+- `shop.mjs onboarding status` 的 `completed:false` 不影响 `search/same/link`；这些命令不再返回
+  `ONBOARDING_REQUIRED`。
+- **用户发来截图（电脑端且视觉 API 已绑定）**：保存图片到本机路径，运行
+  `shop.mjs vision --image "<图片路径>" --prompt "读取商品标题/价格/规格，并给搜索关键词"`，
+  再把识别文本用于 `search`/`same`。图片只发给用户绑定的那个视觉 API，不经过选品网关。
 
 ---
 
@@ -182,7 +184,7 @@ node "{SKILL_DIR}\scripts\shop.mjs" link --platform taobao --goods-id 1234567890
 
 ## 入口四：截图/图片识图找同款
 
-视觉 API 已绑定时（`shop.mjs onboarding status` 里 `vision.bound:true`）：
+这是电脑/Agent 端的可选功能，需要用户绑定视觉 API；手机网页暂不支持截图识图。
 
 ```powershell
 node "{SKILL_DIR}\scripts\shop.mjs" vision --image "C:\path\to\product.png" --prompt "读取商品标题、价格、规格；返回适合搜索同款的中文关键词"
@@ -190,7 +192,7 @@ node "{SKILL_DIR}\scripts\shop.mjs" vision --image "C:\path\to\product.png" --pr
 
 - 会把图片直接发给用户绑定的视觉 API（模型需支持 `image_url` 输入），返回识别文本。
 - 将识别出的标题/规格拿来 `search` 或 `same`。图片含隐私就不要发第三方 API。
-- 用户发的是图片消息时，先保存到本地路径再调用；没有绑定视觉 API 就按 onboarding 流程绑定。
+- 用户发的是图片消息时，先保存到本地路径再调用；若用户愿意用识图，再按 onboarding 文档引导其绑定视觉 API。
 
 ---
 
@@ -243,8 +245,7 @@ node "{SKILL_DIR}\scripts\shop.mjs" accounts remove <id>
 | `UPSTREAM_REJECTED`（如 `暂无权限`） | 该平台还没有开通渠道授权。把原始提示（含 URL）告诉服务提供者去开通；其他平台结果照常，别假称已搜过该平台。 |
 | `OWNER_FIELD_LOCKED` | 不能改链接配置。继续用服务端生成的 `buyUrl`；这是设计而不是 bug。 |
 | `REFERENCE_UNRESOLVED` | 让用户补商品标题（`--title`）或直接发商品名/型号。 |
-| `ONBOARDING_REQUIRED` | 让用户先完成绑定：淘宝账号、拼多多账号、视觉 AI API；读 [references/onboarding.md](references/onboarding.md)。`error.details.onboarding.missing` 是还缺的项。 |
-| `VISION_NOT_BOUND` | 用户还没绑定视觉 AI API。读完推荐后运行 `shop.mjs onboarding vision ...`。 |
+| `VISION_NOT_BOUND` | 这是可选增强。用户还没绑定视觉 AI API，先别做截图识图；关键词搜索不受影响。要绑定时读 [references/onboarding.md](references/onboarding.md)。 |
 | `UNSUPPORTED_URL` | 当前只支持淘宝/天猫、拼多多商品链接；京东暂未启用。 |
 | `GATEWAY_START_FAILED` / `GATEWAY_UNAVAILABLE` | 看 `~/.dsh-ecom-rebate/gateway.log`；让服务提供者 `start` 或读 setup.md。 |
 | `NOT_CONFIGURED` / `OWNER_LOCK_INVALID` | 让服务提供者读 [references/setup.md](references/setup.md) 重新 `setup --force`。 |
@@ -256,7 +257,8 @@ node "{SKILL_DIR}\scripts\shop.mjs" accounts remove <id>
 
 | 文件 | 什么时候读 |
 |---|---|
-| [references/onboarding.md](references/onboarding.md) | 普通用户首次使用：绑定淘宝/拼多多账号 + 视觉 API |
+| [references/onboarding.md](references/onboarding.md) | 可选增强：账号 + 视觉 API 的绑定步骤（不是手机端必需） |
+| [mobile/README.md](mobile/README.md) | 手机网页的用法、部署与测试 |
 | [references/vision-api.md](references/vision-api.md) | 视觉 API 推荐、Base URL/模型示例、费用与提示词 |
 | [references/setup.md](references/setup.md) | 服务端初始化 / 更新渠道密钥 / 启动网关 / 分享给用户 |
 | [references/selection.md](references/selection.md) | 选品打分口径、同款判定、回答模板细节 |

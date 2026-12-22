@@ -45,6 +45,30 @@ systemctl status ecom-rebate --no-pager
 公网验证：`https://api.example.com/ecom-rebate-api/health`。
 `/health` 不需要 token，其余 `/api/*` 需要 `Authorization: Bearer <令牌>`。
 
+## 3.5 手机网页
+
+手机页是 `mobile/` 下的纯静态文件，部署到同域名的 `/var/www/ecom-rebate-app/`：
+
+```bash
+install -d -m 755 /var/www/ecom-rebate-app
+cp -r /opt/ecom-rebate/app/mobile/* /var/www/ecom-rebate-app/
+```
+
+Caddy 在同一个 `api.example.com` site block 里新增：
+
+```caddyfile
+handle_path /ecom-rebate-app/* {
+    root * /var/www/ecom-rebate-app
+    try_files {path} /index.html
+    file_server
+}
+```
+
+然后 `caddy validate` + `caddy reload`。手机打开
+`https://api.example.com/ecom-rebate-app/`。`mobile/config.js` 默认指向
+`https://api.solzero.top/ecom-rebate-api`，自部署时把 `apiBase` / `token` 改成你的。
+手机页不依赖 `accounts`、视觉 API 或本地 Node。
+
 ## 4. 令牌与限流
 
 - `gateway.env` 里 `DSH_ECOM_REBATE_TOKEN` 是用户侧 token；**不是**好单库 API Key。

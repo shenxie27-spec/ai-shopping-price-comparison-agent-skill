@@ -1,0 +1,19 @@
+{
+  "name": "AI 找低价 · 淘宝 / 拼多多",
+  "short_name": "AI 找低价",
+  "description": "AI 帮你找淘宝/天猫、拼多多的低价商品和同款，直接跳到手机 App 下单。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7ed",
+  "theme_color": "#ff6a1a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

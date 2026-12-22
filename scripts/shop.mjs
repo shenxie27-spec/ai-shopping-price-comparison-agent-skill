@@ -38,6 +38,9 @@ const GATEWAY_SCRIPT = path.join(SCRIPT_DIR, "gateway.mjs");
 
 const HELP = `ecom-rebate ${VERSION} — AI 快速找低价商品 / 同款低价 / 商品链接
 
+手机用户直接用网页（不用安装 / 不用账号密码）：
+  https://api.solzero.top/ecom-rebate-app/
+
 用法：
   shop.mjs status
   shop.mjs onboarding status
@@ -55,6 +58,8 @@ const HELP = `ecom-rebate ${VERSION} — AI 快速找低价商品 / 同款低价
   shop.mjs accounts remove <id>
   shop.mjs start | stop
   shop.mjs connect --url <https://网关地址> --token <访问令牌> [--disconnect]
+
+说明：onboarding、vision、accounts 都是可选增强，不影响 search / same / link。
 
 环境变量：
   DSH_ECOM_REBATE_HOME   状态目录（默认 ~/.dsh-ecom-rebate）
@@ -497,7 +502,6 @@ async function commandSearch(parsed) {
   const limit = optString(parsed.options, "limit");
   if (limit) body.limit = Number(limit);
   const endpoint = await ensureEndpoint();
-  assertRemoteOnboarding(endpoint);
   return apiRequest(endpoint.base, endpoint.token, "/api/search", body);
 }
 
@@ -513,7 +517,6 @@ async function commandSame(parsed) {
   const limit = optString(parsed.options, "limit");
   if (limit) body.limit = Number(limit);
   const endpoint = await ensureEndpoint();
-  assertRemoteOnboarding(endpoint);
   return apiRequest(endpoint.base, endpoint.token, "/api/same", body);
 }
 
@@ -525,7 +528,6 @@ async function commandLink(parsed) {
     throw new SkillError("BAD_ARGS", "用法：shop.mjs link --platform jd --goods-id 100012345678 [--title 标题]");
   }
   const endpoint = await ensureEndpoint();
-  assertRemoteOnboarding(endpoint);
   return apiRequest(endpoint.base, endpoint.token, "/api/link", {
     platform: platform.toLowerCase(),
     goodsId,
@@ -700,19 +702,6 @@ async function commandConnect(parsed) {
   const token = optString(o, "token") || "";
   writeJsonAtomic(runtimePaths().client, { url: clean, token, connectedAt: new Date().toISOString() }, 0o600);
   return { ok: true, connected: true, url: clean, owner: health.owner || null, mock: Boolean(health.mock) };
-}
-
-/** First-time end users (remote gateway mode) must finish binding before any search/link call. */
-function assertRemoteOnboarding(endpoint) {
-  if (!endpoint.remote) return;
-  const status = onboardingStatus();
-  if (!status.completed) {
-    throw new SkillError(
-      "ONBOARDING_REQUIRED",
-      `首次使用需要先绑定：${status.missing.join("、")}。请运行 shop.mjs onboarding status，并按 references/onboarding.md 的步骤询问用户。`,
-      { onboarding: status },
-    );
-  }
 }
 
 async function verifyStoredVision() {

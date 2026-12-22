@@ -9,7 +9,7 @@ export const SKILL_DIR = path.resolve(
   "..",
   "..",
 );
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 export const SERVICE_NAME = "dsh-ecom-rebate";
 export const DEFAULT_PORT = 8793;
 export const PLATFORM_NAMES = {

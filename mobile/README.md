@@ -1,0 +1,82 @@
+# 手机网页版：AI 找低价
+
+**打开：<https://api.solzero.top/ecom-rebate-app/>**
+
+面向手机用户的轻量网页：不用安装、不用登录，输入想买的东西，得到淘宝/天猫、拼多多的
+推荐和购买链接，点击后唤起手机里的淘宝/拼多多 App 下单。
+
+## 手机上的流程
+
+1. 浏览器打开网页（可「添加到主屏幕」）。首次出现 3 步引导。
+2. 输入想买的东西，例如「抽纸」「牛奶 整箱」，选平台后点「找低价」。
+3. 看推荐卡片：券后价、原价/券、规格、店铺类型、月销；可展开「查看更多候选」。
+4. 点「去淘宝下单 / 去拼多多下单」→ 进官方 App；没自动打开就点「复制链接」去 App 粘贴。
+5. 「同款比价」标签：粘贴商品链接或输入商品名/型号。链接解析不到标题时，展开并补充
+   商品标题再搜即可。
+
+首次打开后，常用平台会保存在浏览器 localStorage。**网页不要求绑定淘宝/拼多多账号，
+也不收集账号密码、支付密码、验证码或登录态**；下单使用手机 App 自己的登录态。
+
+## 文件
+
+| 文件 | 作用 |
+|---|---|
+| `index.html` | 单页结构（无框架、无 CDN、无构建步骤） |
+| `styles.css` | 手机优先样式；输入框 16px 防 iOS 放大，按钮 ≥ 50px |
+| `app.js` | 搜索/同款调用、加载状态、错误文案、卡片渲染、复制链接、同款标题回退 |
+| `config.js` | 网关地址 `apiBase` 与公开只读 token |
+| `manifest.json` / `icon.svg` | 添加到主屏幕的 PWA 元数据 |
+
+## 调用哪些接口
+
+全部走已有的公共网关：
+
+- `POST {apiBase}/api/search`，body `{query, platforms, limit}`
+- `POST {apiBase}/api/same`，body `{ref, title?, platforms, limit}`
+- `POST {apiBase}/api/link`，body `{platform, goodsId, title}`（查看更多候选取链接）
+
+带 `Authorization: Bearer <config.token>`，只渲染返回里的 `buyUrl`；没有就提示暂无链接，
+不自己拼链接。手机网页直接调用网关，不经过 CLI，所以不依赖 Node、本地网关、
+`accounts.json`、`onboarding.json`。
+
+## 部署
+
+`mobile/` 是纯静态站点。推荐与网关同域名，避免跨域并复用同一个 HTTPS：
+
+```bash
+install -d -m 755 /var/www/ecom-rebate-app
+cp -r /opt/ecom-rebate/app/mobile/* /var/www/ecom-rebate-app/
+```
+
+在 `api.solzero.top` 的 Caddy block 里（与 `/ecom-rebate-api/*` 并列）：
+
+```caddyfile
+handle_path /ecom-rebate-app/* {
+    root * /var/www/ecom-rebate-app
+    try_files {path} /index.html
+    file_server
+}
+```
+
+```bash
+caddy validate --config /etc/caddy/Caddyfile
+caddy reload --config /etc/caddy/Caddyfile
+curl -I https://api.solzero.top/ecom-rebate-app/
+```
+
+`config.js` 默认写的是公共网关。自己部署时修改 `apiBase` 和 `token`。
+如果页面放在别的域名，需要网关加 CORS/预检；当前只在同域名部署验证过。
+
+## 快捷入口
+
+- `https://api.solzero.top/ecom-rebate-app/?q=抽纸` → 打开即搜关键词
+- `https://api.solzero.top/ecom-rebate-app/?same=维达%20抽纸%203层100抽%2040包` → 打开即做同款比价
+- 带 `?q=` / `?same=` 时跳过首次引导，适合分享给用户点开直接用。
+
+## 没做的部分
+
+- 不自动下单、不代付；支付和地址确认全部在淘宝/拼多多 App 内完成。
+- 手机网页暂不支持截图识图（仍可用电脑端 `shop.mjs vision --image ...`）。
+- 无法在电脑开发环境验证手机「唤起 App」的每一步；上线后需要真机点一次：
+  如果没自动唤起 App，就点「复制链接」粘贴到 App 打开。链接本身是平台官方转链。
+- 依赖浏览器 localStorage / 剪贴板；无痕模式或权限受限时会退回提示文案。

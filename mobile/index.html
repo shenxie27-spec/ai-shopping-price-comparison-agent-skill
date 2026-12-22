@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ff6a1a" />
+    <meta name="description" content="AI 帮你找淘宝/天猫、拼多多的低价商品和同款。不用登录账号，直接跳到手机 App 下单。" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>AI 找低价 · 淘宝 / 拼多多</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="AI 找低价 首页">
+          <span class="brand-mark" aria-hidden="true">低</span>
+          <span>AI 找低价</span>
+        </a>
+        <button class="round-btn" id="helpBtn" type="button" aria-label="怎么用">?</button>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="heroTitle">
+          <p class="eyebrow">淘宝 / 天猫 · 拼多多</p>
+          <h1 id="heroTitle">说一句话，<br /><span class="grad">AI 帮你找低价。</span></h1>
+          <p class="hero-sub">不用装插件、不用输账号密码。找到后点按钮，直接进手机里的 App 下单。</p>
+        </section>
+
+        <div class="mode-tabs" role="tablist" aria-label="搜索方式">
+          <button class="mode-tab is-active" id="tabSearch" type="button" role="tab" aria-selected="true" aria-controls="searchPanel">搜商品</button>
+          <button class="mode-tab" id="tabSame" type="button" role="tab" aria-selected="false" aria-controls="samePanel">同款比价</button>
+        </div>
+
+        <fieldset class="platforms" aria-label="搜索平台">
+          <legend>搜索平台</legend>
+          <label class="platform-pill"><input class="platform-check" type="checkbox" value="taobao" checked /><span>淘宝 / 天猫</span></label>
+          <label class="platform-pill"><input class="platform-check" type="checkbox" value="pdd" checked /><span>拼多多</span></label>
+        </fieldset>
+
+        <section id="searchPanel" role="tabpanel" aria-labelledby="tabSearch">
+          <form id="searchForm" class="search-card" autocomplete="off">
+            <label for="query">想买什么？</label>
+            <div class="search-row">
+              <input id="query" name="query" type="search" inputmode="search" enterkeyhint="search" maxlength="120" placeholder="例如：抽纸、牛奶 整箱" />
+              <button class="primary-btn" id="searchSubmit" type="submit">找低价</button>
+            </div>
+            <div class="chips" aria-label="试试这些">
+              <button type="button" class="chip" data-query="抽纸">抽纸</button>
+              <button type="button" class="chip" data-query="牛奶 整箱">牛奶</button>
+              <button type="button" class="chip" data-query="维达抽纸 3层100抽 40包">维达同款</button>
+              <button type="button" class="chip" data-query="垃圾袋">垃圾袋</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="samePanel" role="tabpanel" aria-labelledby="tabSame" hidden>
+          <form id="sameForm" class="search-card" autocomplete="off">
+            <label for="sameRef">粘贴商品链接，或输入商品名 / 型号</label>
+            <textarea id="sameRef" name="ref" rows="2" maxlength="2000" enterkeyhint="search" placeholder="例：https://item.taobao.com/item.htm?id=… 或 维达 抽纸 3层100抽 40包"></textarea>
+            <details id="titleDetails" class="title-details">
+              <summary>链接解析不到标题？补充商品标题</summary>
+              <label for="sameTitle">商品标题（可选）</label>
+              <input id="sameTitle" name="title" type="text" maxlength="300" placeholder="粘贴商品页上的完整标题" />
+            </details>
+            <button class="primary-btn wide" id="sameSubmit" type="submit">找同款低价</button>
+          </form>
+        </section>
+
+        <section id="loading" class="loading-card" aria-live="polite" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <div>
+            <strong id="loadingText">正在全网比价…</strong>
+            <p id="loadingHint">正在搜索淘宝/天猫、拼多多，通常需要几秒到半分钟。</p>
+          </div>
+        </section>
+
+        <section id="errorBox" class="error-card" role="alert" hidden>
+          <strong id="errorTitle">没搜成功</strong>
+          <p id="errorText"></p>
+          <button id="errorTitleBtn" class="text-btn" type="button" hidden>补充商品标题再试</button>
+        </section>
+
+        <section id="results" aria-live="polite" hidden></section>
+
+        <p class="disclaimer">价格、优惠券、库存会变，以淘宝/拼多多结算页为准。本工具只帮你找商品，不代下单、不代付款。</p>
+      </main>
+
+      <footer class="footer">
+        <span>淘宝 / 天猫 · 拼多多</span>
+        <a href="https://github.com/shenxie27-spec/ai-shopping-price-comparison-agent-skill" target="_blank" rel="noopener noreferrer">Agent Skill 仓库</a>
+      </footer>
+    </div>
+
+    <div id="introOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="introTitle" hidden>
+      <div class="sheet">
+        <button class="sheet-close" id="introClose" type="button" aria-label="关闭">×</button>
+        <p class="eyebrow">首次使用 · 3 步就好</p>
+        <h2 id="introTitle">手机上找低价，<br />下单还是回 App。</h2>
+        <ol class="steps">
+          <li><span>1</span><div><strong>说想买什么</strong><p>例如「抽纸 预算 50」。AI 帮你搜淘宝/天猫和拼多多，比较价格、规格、店铺和销量。</p></div></li>
+          <li><span>2</span><div><strong>看推荐和低价候选</strong><p>也可以粘贴商品链接或输入型号，找同款更低价。</p></div></li>
+          <li><span>3</span><div><strong>点「去淘宝下单」或「去拼多多下单」</strong><p>链接会打开手机里的淘宝 / 拼多多 App；选规格、确认订单、付款都在 App 里完成。</p></div></li>
+        </ol>
+        <p class="safe-note">不用在这里绑定账号，也不会向你索要账号密码、支付密码或验证码。<br />没装 App 时，链接会打开网页版。</p>
+        <button class="primary-btn wide" id="introStart" type="button">开始找低价</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

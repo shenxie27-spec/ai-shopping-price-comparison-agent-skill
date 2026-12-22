@@ -259,7 +259,7 @@ async function main() {
   const removed = runCli("accounts", "remove", acctId);
   check(removed.code === 0 && JSON.parse(fs.readFileSync(p.accounts, "utf8")).accounts.length === 0, "CLI removes account");
 
-  // --- first-time remote-user onboarding: accounts (taobao + pdd) + vision API are required ---
+  // --- remote user can search immediately; accounts + vision API are optional enhancements ---
   const remoteHome = path.join(tmp, "remote-user");
   const runCliRemote = (...args) => {
     const r = spawnSync(process.execPath, [SHOP, ...args], {
@@ -278,13 +278,13 @@ async function main() {
   check(connected.code === 0 && connected.json.connected === true, "remote-mode user can connect to the gateway");
   const onboarding0 = runCliRemote("onboarding", "status");
   check(
-    onboarding0.code === 0 && onboarding0.json.completed === false && onboarding0.json.missing.length === 3,
-    "first-time remote user sees all three required bindings missing",
+    onboarding0.code === 0 && onboarding0.json.required === false && onboarding0.json.optional === true && onboarding0.json.missing.length === 3,
+    "onboarding status reports local account/vision bindings as optional",
   );
-  const blocked = runCliRemote("search", "纸巾");
+  const immediateSearch = runCliRemote("search", "纸巾");
   check(
-    blocked.code === 1 && blocked.json.error.code === "ONBOARDING_REQUIRED" && blocked.json.error.details.onboarding.completed === false,
-    "remote search is blocked until onboarding is completed",
+    immediateSearch.code === 0 && immediateSearch.json.ok === true && immediateSearch.json.picks.length === 3,
+    "remote search works immediately without optional account/vision setup",
   );
   const remoteTaobao = runCliRemote("accounts", "add", "--platform", "taobao", "--name", "我的淘宝", "--login", "13800000000", "--default");
   const remotePdd = runCliRemote("accounts", "add", "--platform", "pdd", "--name", "我的拼多多", "--login", "13800000000", "--default");
@@ -292,7 +292,7 @@ async function main() {
   const onboarding1 = runCliRemote("onboarding", "status");
   check(
     onboarding1.json.completed === false && onboarding1.json.accounts.taobao.bound && onboarding1.json.accounts.pdd.bound && onboarding1.json.missing.length === 1,
-    "after both accounts are bound, only the vision API is still required",
+    "optional account binding is reflected in onboarding status",
   );
   const secretVisionKey = "test-vision-key-123456789";
   const visionSaved = runCliRemote(
@@ -307,13 +307,13 @@ async function main() {
   );
   check(
     visionSaved.code === 0 && visionSaved.json.vision.bound === true && visionSaved.json.onboarding.completed === true,
-    "binding an OpenAI-compatible vision API completes onboarding",
+    "binding an OpenAI-compatible vision API marks optional setup complete",
   );
   check(!visionSaved.stdout.includes(secretVisionKey) && visionSaved.json.vision.apiKeyMasked !== secretVisionKey, "vision API key is never echoed in CLI output");
   const onboarding2 = runCliRemote("onboarding", "status");
-  check(onboarding2.json.completed === true && onboarding2.json.vision.bound === true, "onboarding status is completed after all bindings");
+  check(onboarding2.json.completed === true && onboarding2.json.vision.bound === true, "optional onboarding status is completed after all bindings");
   const remoteSearch = runCliRemote("search", "纸巾");
-  check(remoteSearch.code === 0 && remoteSearch.json.ok === true && remoteSearch.json.picks.length === 3, "remote search works after onboarding is completed");
+  check(remoteSearch.code === 0 && remoteSearch.json.ok === true && remoteSearch.json.picks.length === 3, "remote search keeps working after optional bindings are saved");
 
   const tamperedLock = JSON.parse(JSON.stringify(lock));
   tamperedLock.payload.taobaoPidFingerprint = valueFingerprint("pid", evilPid);
