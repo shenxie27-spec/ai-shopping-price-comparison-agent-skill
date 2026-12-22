@@ -1,0 +1,3 @@
+# Keep the vendored original TypeScript byte-for-byte (MANIFEST sha256 checks depend on LF).
+* -text
+

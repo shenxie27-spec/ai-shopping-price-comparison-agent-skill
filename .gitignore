@@ -1,0 +1,16 @@
+# Runtime state and secrets never belong in the repo
+.env
+*.env
+owner.secret.json
+owner.lock.json
+accounts.json
+client.json
+gateway.json
+gateway.env
+public-gateway.json
+setup-report.json
+*.log
+/node_modules/
+__pycache__/
+.DS_Store
+

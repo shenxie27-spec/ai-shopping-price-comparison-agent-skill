@@ -1,0 +1,96 @@
+{
+  "copiedAt": "2026-12-22T18:45:24.829Z",
+  "sourceSoftware": "original price-comparison backend",
+  "sourceRoot": "C:/Users/Administrator/Documents/Codex/2026-08-18/https-www-dataoke-com-kfpt-api/outputs/loyalty-dapp/backend",
+  "note": "Original TypeScript logic copied byte-for-byte (except this manifest). node_modules are runtime dependencies bs58/base-x copied only for original utils/helpers.ts import.",
+  "files": {
+    "node_modules/base-x/LICENSE.md": {
+      "bytes": 1138,
+      "sha256": "a192bdfbed999ea06e52a3f5a85dd27dfed6ff3ad5a55050b345baba31afb0de"
+    },
+    "node_modules/base-x/package.json": {
+      "bytes": 1499,
+      "sha256": "219181d85974678247ef7fe8f2adf14ae64059a15f338c33cebc30cd26fc516e"
+    },
+    "node_modules/base-x/README.md": {
+      "bytes": 2826,
+      "sha256": "e6105ab08608479ce01c348b690bece19e1324b7b1917946977774cef3a3a144"
+    },
+    "node_modules/base-x/src/cjs/index.cjs": {
+      "bytes": 4343,
+      "sha256": "726a8919ad36298313a42c90a98dfe33f261c51263d4854b0ac76c036a5af911"
+    },
+    "node_modules/base-x/src/cjs/index.d.ts": {
+      "bytes": 306,
+      "sha256": "976ec4bed400dd61e61dc0f53bd3ac1d323a81e824832ea61a20e66f97c4c6d4"
+    },
+    "node_modules/base-x/src/esm/index.js": {
+      "bytes": 4265,
+      "sha256": "804979cc0ffa7167e900663a202c85edd1c060f860eb13e2b643d65887ebb4cd"
+    },
+    "node_modules/bs58/LICENSE": {
+      "bytes": 1069,
+      "sha256": "57efbd615689807b8341d557af0038fae58da7e2831f29f52d02902f657deb25"
+    },
+    "node_modules/bs58/package.json": {
+      "bytes": 1302,
+      "sha256": "b48a6f957d976838730a222224eb0607a793bcffae71c33906f6a783216267b6"
+    },
+    "node_modules/bs58/README.md": {
+      "bytes": 2143,
+      "sha256": "33f92b51c3593bd10c488bac7e8af00e234ebd9ba513565f1749a8c0b6e02980"
+    },
+    "node_modules/bs58/src/cjs/index.cjs": {
+      "bytes": 395,
+      "sha256": "268595b96914d391c41aa5c55816e06380a92a50c9e42a23c0efffa3a758a461"
+    },
+    "node_modules/bs58/src/cjs/index.d.ts": {
+      "bytes": 98,
+      "sha256": "8556b623920d433d3e62689ff71d708041c46cdeee32b0503ad077dc7a50bacd"
+    },
+    "node_modules/bs58/src/esm/index.js": {
+      "bytes": 137,
+      "sha256": "2f4f294eea29efefdde312afef6d7720b77af155779d007f12e1a96d46a435ce"
+    },
+    "src/agent/compare.ts": {
+      "bytes": 9658,
+      "sha256": "105916ba75bea69cfaa36caabfda04962754ac01604da598c236a29f75c6c2b6"
+    },
+    "src/agent/llm.ts": {
+      "bytes": 3223,
+      "sha256": "e4f5b0683833055c9b90195cb6d204fa878f0c02103019ff2a180438add7c991"
+    },
+    "src/agent/normalize.ts": {
+      "bytes": 7012,
+      "sha256": "905f16cb5fa38236ae35d8c1bd97e962dd6bbed3a144614e56edcbf7502db1dc"
+    },
+    "src/config.ts": {
+      "bytes": 4010,
+      "sha256": "63df4bac8616ccb1fc612eb6d25111153c1188525b7391eab479768534739a21"
+    },
+    "src/platforms/dataoke.ts": {
+      "bytes": 11993,
+      "sha256": "db1e42383d88f5a2867ce733df8cf64efbe42e0c8e6dca7ebb57ba81d91f20d0"
+    },
+    "src/platforms/haodanku.ts": {
+      "bytes": 14665,
+      "sha256": "7c572d69d4485ac78664ecb55fbf743903c7d90d7ecd8401b9b69268c7780f96"
+    },
+    "src/platforms/mock.ts": {
+      "bytes": 10211,
+      "sha256": "2ffbcba4c5d92295cae80763f0a697c35ad69ee298f555d3aa484e54b4146bc7"
+    },
+    "src/platforms/registry.ts": {
+      "bytes": 2915,
+      "sha256": "dbab57ed0033e661d4a09991b65b9dd77cbc408262f5ed816350ec0fd8270de7"
+    },
+    "src/platforms/types.ts": {
+      "bytes": 1956,
+      "sha256": "ed576777de0ddde99c6d640de6da93694f4caf0095da1d5e9763bf307e811c99"
+    },
+    "src/utils/helpers.ts": {
+      "bytes": 1547,
+      "sha256": "a4bdbadcd7eda0a14514d6cc962412f06d8d958305b9f6deac9a12c8976c61ba"
+    }
+  }
+}

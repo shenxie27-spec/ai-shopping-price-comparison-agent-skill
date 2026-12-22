@@ -1,0 +1,10 @@
+# Add inside your HTTPS site block (example site api.example.com):
+#
+#   handle_path /ecom-rebate-api/* {
+#       reverse_proxy 127.0.0.1:8793
+#   }
+#
+# then: caddy validate --config /etc/caddy/Caddyfile && caddy reload --config /etc/caddy/Caddyfile
+# Public health: https://api.example.com/ecom-rebate-api/health
+# Clients: shop.mjs connect --url https://api.example.com/ecom-rebate-api --token ...
+
