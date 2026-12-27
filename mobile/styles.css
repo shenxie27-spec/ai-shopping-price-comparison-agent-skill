@@ -362,6 +362,25 @@ button { color: inherit; }
 }
 .rank-cat.is-active { border-color: transparent; color: white; background: linear-gradient(135deg, #ff7b2d, #f04d00); box-shadow: 0 6px 14px rgba(255, 86, 10, 0.2); }
 
+.rank-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.rank-sub {
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid #f0dfcf;
+  border-radius: 12px;
+  color: #785b44;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rank-sub.is-active { border-color: #ffb37a; color: #d84b00; background: #fff0e2; box-shadow: 0 3px 10px rgba(255, 106, 26, 0.12); }
+
 .rank-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin: 12px 3px 0; }
 .rank-head h3 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
 .rank-head span { color: #9b7d64; font-size: 12px; }

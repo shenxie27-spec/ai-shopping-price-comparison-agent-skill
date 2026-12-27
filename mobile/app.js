@@ -20,7 +20,7 @@
   const PLATFORM_SHORT = { taobao: "淘宝 / 天猫", pdd: "拼多多" };
   const PLATFORM_ACTION = { taobao: "去淘宝下单", pdd: "去拼多多下单" };
 
-  const state = { mode: "rank", loading: false, seq: 0, candidates: [], rankings: null, rankCategory: null };
+  const state = { mode: "rank", loading: false, seq: 0, candidates: [], rankings: null, rankGroup: null, rankSub: null };
 
   const $ = (id) => document.getElementById(id);
   const queryEl = $("query");
@@ -32,7 +32,8 @@
   const rankPanel = $("rankPanel");
   const searchPanel = $("searchPanel");
   const samePanel = $("samePanel");
-  const rankCats = $("rankCats");
+  const rankGroups = $("rankGroups");
+  const rankSubs = $("rankSubs");
   const rankList = $("rankList");
   const rankMeta = $("rankMeta");
   const searchPlatforms = $("searchPlatforms");
@@ -196,32 +197,51 @@
 
   function renderRankings(data) {
     state.rankings = data;
-    const cats = Array.isArray(data.categories) ? data.categories : [];
+    const groups = Array.isArray(data.groups) ? data.groups : (Array.isArray(data.categories) ? data.categories : []);
     rankMeta.textContent = data.generatedAt ? rankTimeText(data.generatedAt) : "每天 10:00 / 18:00 更新";
-    if (!cats.length) {
-      rankCats.innerHTML = "";
+    if (!groups.length) {
+      rankGroups.innerHTML = "";
+      rankSubs.innerHTML = "";
       rankList.innerHTML = '<div class="rank-empty">榜单正在生成，请稍后再来，或切换到「搜商品」直接找。</div>';
       return;
     }
-    if (!state.rankCategory || !cats.some((c) => c.id === state.rankCategory)) {
-      state.rankCategory = cats[0].id;
+    if (!state.rankGroup || !groups.some((g) => g.id === state.rankGroup)) {
+      state.rankGroup = groups[0].id;
     }
-    rankCats.innerHTML = cats
-      .map((c) => `<button class="rank-cat ${c.id === state.rankCategory ? "is-active" : ""}" type="button" data-rank-cat="${esc(c.id)}">${esc(c.icon || "")} ${esc(c.name)}</button>`)
+    rankGroups.innerHTML = groups
+      .map((g) => `<button class="rank-cat ${g.id === state.rankGroup ? "is-active" : ""}" type="button" data-rank-group="${esc(g.id)}">${esc(g.icon || "")} ${esc(g.name)}</button>`)
       .join("");
-    renderRankCategory();
+    renderRankGroup();
   }
 
-  function renderRankCategory() {
-    const cats = state.rankings?.categories || [];
-    const cat = cats.find((c) => c.id === state.rankCategory) || cats[0];
-    if (!cat) return;
-    rankCats.querySelectorAll(".rank-cat").forEach((b) => {
-      b.classList.toggle("is-active", b.getAttribute("data-rank-cat") === cat.id);
+  function renderRankGroup() {
+    const groups = state.rankings?.groups || state.rankings?.categories || [];
+    const group = groups.find((g) => g.id === state.rankGroup) || groups[0];
+    if (!group) return;
+    rankGroups.querySelectorAll("[data-rank-group]").forEach((b) => {
+      b.classList.toggle("is-active", b.getAttribute("data-rank-group") === group.id);
     });
-    const items = Array.isArray(cat.items) ? cat.items : [];
-    const head = `<div class="rank-head"><h3>${esc(cat.icon || "")} ${esc(cat.name)} · 5 件精选</h3><span>${esc(rankTimeText(cat.updatedAt || state.rankings.generatedAt))}</span></div>
-      <p class="rank-note">综合淘宝/天猫与拼多多的券后价和销量排序；价格、券以结算页为准。</p>`;
+    const subs = Array.isArray(group.subcategories) ? group.subcategories : [];
+    if (!state.rankSub || !subs.some((s) => s.id === state.rankSub)) {
+      state.rankSub = subs[0]?.id || null;
+    }
+    rankSubs.innerHTML = subs
+      .map((s) => `<button class="rank-sub ${s.id === state.rankSub ? "is-active" : ""}" type="button" data-rank-sub="${esc(s.id)}">${esc(s.name)}</button>`)
+      .join("");
+    renderRankSub();
+  }
+
+  function renderRankSub() {
+    const groups = state.rankings?.groups || state.rankings?.categories || [];
+    const group = groups.find((g) => g.id === state.rankGroup) || groups[0];
+    const sub = (group?.subcategories || []).find((s) => s.id === state.rankSub) || group?.subcategories?.[0];
+    if (!sub) return;
+    rankSubs.querySelectorAll("[data-rank-sub]").forEach((b) => {
+      b.classList.toggle("is-active", b.getAttribute("data-rank-sub") === sub.id);
+    });
+    const items = Array.isArray(sub.items) ? sub.items : [];
+    const head = `<div class="rank-head"><h3>${esc(group.name)} · ${esc(sub.name)}</h3><span>${esc(rankTimeText(sub.updatedAt || group.updatedAt || state.rankings.generatedAt))}</span></div>
+      <p class="rank-note">每个细分品类 5 件精选，综合淘宝/天猫与拼多多的券后价和销量排序；价格、券以结算页为准。</p>`;
     rankList.innerHTML = head + (items.length
       ? items.map(rankCardHtml).join("")
       : '<div class="rank-empty">这个品类本次没有抓到商品，换个品类看看，或直接搜商品。</div>');
@@ -595,11 +615,19 @@
     tabSearch.addEventListener("click", () => setMode("search"));
     tabSame.addEventListener("click", () => setMode("same"));
 
-    rankCats.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-rank-cat]");
+    rankGroups.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-rank-group]");
       if (!btn) return;
-      state.rankCategory = btn.getAttribute("data-rank-cat");
-      renderRankCategory();
+      state.rankGroup = btn.getAttribute("data-rank-group");
+      state.rankSub = null;
+      renderRankGroup();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    rankSubs.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-rank-sub]");
+      if (!btn) return;
+      state.rankSub = btn.getAttribute("data-rank-sub");
+      renderRankSub();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 

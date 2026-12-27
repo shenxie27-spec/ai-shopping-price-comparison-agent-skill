@@ -1,10 +1,10 @@
 /**
  * Category leaderboard generator for the mobile-first shopping page.
- * Uses the signed owner state + original vendored Haodanku adapters directly,
- * ranks cross-platform candidates by price and sales volume, and converts only
- * the final Top 5 per category into sealed buy URLs.
  *
- * Schedule: 10:00 and 18:00 Asia/Shanghai (via cron on the server).
+ * Structure: 9 first-level categories (no products shown) -> second-level
+ * subcategories -> 5 products each, ranked across Taobao/Tmall and PDD by
+ * price (45%) + sales volume (55%). Only final picks are converted to sealed
+ * buy URLs. Schedule: 10:00 and 18:00 Asia/Shanghai (cron on the server).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -18,26 +18,129 @@ const SKILL_DIR = path.dirname(SCRIPT_DIR);
 const PUBLIC_DIR = path.join(SKILL_DIR, "mobile");
 const OUTPUT_FILE = path.join(PUBLIC_DIR, "rankings.json");
 
-export const CATEGORIES = [
-  { id: "digital", name: "数码电子", icon: "📱", keywords: ["耳机", "充电宝", "路由器", "手机"], hotKeyword: "耳机", exclude: ["手机壳", "数据线", "保护套"] },
-  { id: "phone-accessories", name: "手机配件", icon: "🔌", keywords: ["手机壳", "数据线", "充电线", "钢化膜"], hotKeyword: "手机壳", exclude: ["耳机", "充电头"] },
-  { id: "home-appliances", name: "家用电器", icon: "🔧", keywords: ["电水壶", "吹风机", "电饭煲", "电磁炉"], hotKeyword: "电水壶" },
-  { id: "women-clothing", name: "女装", icon: "👗", keywords: ["连衣裙", "半身裙", "女衬衫", "女外套"], hotKeyword: "连衣裙", exclude: ["男", "男士", "男款", "男装"] },
-  { id: "men-clothing", name: "男装", icon: "👕", keywords: ["男T恤", "男衬衫", "休闲裤", "卫衣"], hotKeyword: "男T恤", exclude: ["女", "女士", "女款", "女装"] },
-  { id: "shoes", name: "鞋靴", icon: "👟", keywords: ["运动鞋", "板鞋", "拖鞋", "休闲鞋"], hotKeyword: "运动鞋" },
-  { id: "bags", name: "箱包配饰", icon: "👜", keywords: ["双肩包", "钱包", "手提包", "腰带"], hotKeyword: "双肩包" },
-  { id: "paper-cleaning", name: "纸品清洁", icon: "🧻", keywords: ["抽纸", "洗衣液", "垃圾袋", "湿巾"], hotKeyword: "抽纸" },
-  { id: "kitchen", name: "厨房用品", icon: "🍳", keywords: ["保鲜袋", "收纳盒", "碗筷", "锅"], hotKeyword: "收纳盒" },
-  { id: "home-storage", name: "家居日用", icon: "🏠", keywords: ["收纳箱", "衣架", "拖把", "毛巾"], hotKeyword: "毛巾" },
-  { id: "milk-drinks", name: "乳品饮料", icon: "🥛", keywords: ["牛奶", "咖啡", "酸奶", "饮料"], hotKeyword: "牛奶" },
-  { id: "snacks", name: "零食坚果", icon: "🥜", keywords: ["坚果", "零食", "饼干", "巧克力"], hotKeyword: "坚果" },
-  { id: "instant-food", name: "速食粮油", icon: "🍜", keywords: ["方便面", "大米", "食用油", "挂面"], hotKeyword: "方便面" },
-  { id: "fresh-fruit", name: "生鲜水果", icon: "🍎", keywords: ["苹果", "橙子", "香蕉", "水果"], hotKeyword: "苹果" },
-  { id: "beauty", name: "个护美妆", icon: "🧴", keywords: ["洗发水", "沐浴露", "牙膏", "面膜"], hotKeyword: "洗发水" },
-  { id: "baby-pets", name: "母婴宠物", icon: "🐾", keywords: ["猫粮", "狗粮", "纸尿裤", "猫砂"], hotKeyword: "猫粮" },
-  { id: "sports-outdoor", name: "运动户外", icon: "🏃", keywords: ["瑜伽垫", "跳绳", "水杯", "帐篷"], hotKeyword: "水杯" },
-  { id: "office-study", name: "办公文具", icon: "✏️", keywords: ["笔记本", "中性笔", "文件夹", "打印纸"], hotKeyword: "笔记本" },
+/**
+ * Top-level groups (一级分类) -> subcategories (二级分类, each shows 5 items).
+ * `keywords` are short, high-recall Haodanku search terms; `exclude` removes
+ * obvious cross-category noise (e.g. men's T-shirts in women's clothing).
+ */
+export const GROUPS = [
+  {
+    id: "digital", name: "数码电子", icon: "📱",
+    subs: [
+      { id: "smartphone", name: "智能手机", keywords: ["智能手机"] },
+      { id: "laptop", name: "笔记本电脑", keywords: ["笔记本电脑"] },
+      { id: "bluetooth-earbuds", name: "蓝牙耳机", keywords: ["蓝牙耳机"] },
+      { id: "tablet", name: "平板电脑", keywords: ["平板电脑"] },
+      { id: "smart-watch", name: "智能手表/手环", keywords: ["智能手表", "智能手环"] },
+      { id: "ai-glasses", name: "AI眼镜", keywords: ["AI眼镜", "智能眼镜"] },
+      { id: "action-camera", name: "运动相机", keywords: ["运动相机"] },
+      {
+        id: "phone-accessories", name: "手机配件",
+        keywords: ["手机壳", "钢化膜", "充电宝", "数据线"],
+        description: "手机壳、钢化膜、充电器/数据线、充电宝、支架、防窥膜、挂绳等",
+      },
+    ],
+  },
+  {
+    id: "appliances", name: "家用电器", icon: "🔧",
+    subs: [
+      { id: "air-conditioner", name: "空调", keywords: ["空调"] },
+      { id: "fridge", name: "冰箱", keywords: ["冰箱"] },
+      { id: "washer", name: "洗衣机", keywords: ["洗衣机"] },
+      { id: "tv", name: "电视", keywords: ["电视机"] },
+      { id: "floor-cleaner", name: "扫地机器人/洗地机", keywords: ["扫地机器人", "洗地机"] },
+      { id: "washer-dryer", name: "洗烘一体机", keywords: ["洗烘一体机"] },
+      { id: "air-purifier", name: "空气净化器", keywords: ["空气净化器"] },
+    ],
+  },
+  {
+    id: "women", name: "女装", icon: "👗",
+    subs: [
+      { id: "dress", name: "连衣裙", keywords: ["连衣裙"] },
+      { id: "down-jacket-w", name: "羽绒服", keywords: ["羽绒服 女", "女羽绒服"] },
+      { id: "tshirt-w", name: "T恤", keywords: ["女T恤", "T恤 女"] },
+      { id: "pants-w", name: "休闲裤", keywords: ["女休闲裤", "休闲裤 女"] },
+      { id: "knit-sweater-w", name: "毛针织衫", keywords: ["针织衫 女", "毛衣 女"] },
+      { id: "wool-coat-w", name: "毛呢外套", keywords: ["毛呢外套 女", "呢子大衣 女"] },
+      { id: "shirt-w", name: "衬衫", keywords: ["衬衫 女", "女衬衫"] },
+      { id: "outfit-w", name: "时尚套装", keywords: ["女装套装", "时尚套装 女"] },
+    ],
+  },
+  {
+    id: "men", name: "男装", icon: "👕",
+    subs: [
+      { id: "down-jacket-m", name: "羽绒服", keywords: ["羽绒服 男", "男羽绒服"] },
+      { id: "jacket-m", name: "夹克", keywords: ["夹克 男", "男夹克"] },
+      { id: "pants-m", name: "休闲裤", keywords: ["休闲裤 男", "男休闲裤"] },
+      { id: "hoodie-m", name: "卫衣", keywords: ["卫衣 男", "男卫衣"] },
+      { id: "tshirt-m", name: "T恤", keywords: ["男T恤", "T恤 男"] },
+      { id: "padded-coat-m", name: "棉衣", keywords: ["棉衣 男", "男棉服"] },
+      { id: "knit-m", name: "针织衫", keywords: ["针织衫 男", "男毛衣"] },
+    ],
+  },
+  {
+    id: "shoes", name: "鞋靴", icon: "👟",
+    subs: [
+      { id: "casual-sneakers", name: "运动休闲鞋", keywords: ["运动休闲鞋"] },
+      { id: "running-shoes", name: "跑步鞋", keywords: ["跑步鞋"] },
+      { id: "canvas-shoes", name: "板鞋", keywords: ["板鞋"] },
+      { id: "basketball-shoes", name: "篮球鞋", keywords: ["篮球鞋"] },
+      { id: "slippers", name: "拖鞋/凉拖", keywords: ["拖鞋", "凉拖"] },
+      { id: "chunky-sneakers", name: "老爹鞋", keywords: ["老爹鞋"] },
+      { id: "boots", name: "德训鞋/马丁靴", keywords: ["德训鞋", "马丁靴"] },
+    ],
+  },
+  {
+    id: "food", name: "食品饮料", icon: "🥛",
+    subs: [
+      { id: "water", name: "包装饮用水", keywords: ["矿泉水", "饮用水"] },
+      { id: "tea-drink", name: "茶饮料（无糖茶）", keywords: ["无糖茶", "茶饮料"] },
+      { id: "juice", name: "果汁/果蔬汁", keywords: ["果汁", "果蔬汁"] },
+      { id: "biscuits", name: "饼干/膨化食品", keywords: ["饼干", "薯片"] },
+      { id: "nuts", name: "坚果炒货", keywords: ["坚果", "炒货"] },
+      { id: "soda", name: "碳酸饮料", keywords: ["可乐", "碳酸饮料"] },
+      { id: "energy-drink", name: "功能饮料", keywords: ["功能饮料", "红牛"] },
+      { id: "herbal-water", name: "中式养生水", keywords: ["中式养生水", "养生水"] },
+    ],
+  },
+  {
+    id: "alcohol", name: "酒类", icon: "🍶",
+    subs: [
+      { id: "baijiu", name: "白酒", keywords: ["白酒"] },
+      { id: "beer", name: "啤酒（含精酿）", keywords: ["啤酒", "精酿啤酒"] },
+      { id: "cocktail", name: "预调鸡尾酒", keywords: ["预调鸡尾酒", "鸡尾酒"] },
+      { id: "fruit-wine", name: "果酒/低度酒", keywords: ["果酒", "低度酒"] },
+      { id: "grape-wine", name: "葡萄酒", keywords: ["葡萄酒", "红酒"] },
+      { id: "whisky", name: "洋酒/威士忌", keywords: ["威士忌", "洋酒"] },
+      { id: "rice-wine", name: "黄酒/米酒", keywords: ["黄酒", "米酒"] },
+      { id: "gift-wine", name: "年份/礼盒酒", keywords: ["酒礼盒", "白酒礼盒"] },
+    ],
+  },
+  {
+    id: "bathroom", name: "卫浴", icon: "🚿",
+    subs: [
+      { id: "smart-toilet", name: "智能马桶/坐便器", keywords: ["智能马桶", "坐便器"] },
+      { id: "vanity", name: "浴室柜", keywords: ["浴室柜"] },
+      { id: "faucet", name: "花洒/龙头（卫浴五金）", keywords: ["花洒", "龙头 卫浴"] },
+      { id: "bath-heater", name: "浴霸/集成吊顶", keywords: ["浴霸", "集成吊顶"] },
+      { id: "shower-room", name: "淋浴房", keywords: ["淋浴房"] },
+    ],
+  },
+  {
+    id: "home-improvement", name: "家装", icon: "🏠",
+    subs: [
+      { id: "lighting", name: "灯具照明（吸顶灯/吊灯）", keywords: ["吸顶灯", "吊灯"] },
+      { id: "kitchen-hardware", name: "厨房五金", keywords: ["厨房五金", "厨房挂件"] },
+      { id: "custom-furniture", name: "全屋定制", keywords: ["全屋定制"] },
+      { id: "smart-lock", name: "智能门锁", keywords: ["智能门锁", "指纹锁"] },
+      { id: "tiles-flooring", name: "瓷砖地板", keywords: ["瓷砖", "地板"] },
+    ],
+  },
 ];
+
+const FEMALE_WORDS = ["男", "男士", "男款", "男装", "男友", "男式"];
+const MALE_WORDS = ["女", "女士", "女款", "女装", "女友", "女式"];
+const ALL_SUBS = GROUPS.flatMap((g) => g.subs.map((s) => ({ ...s, groupId: g.id, groupName: g.name })));
 
 function round(n, d = 2) {
   const x = Number(n);
@@ -46,7 +149,7 @@ function round(n, d = 2) {
   return Math.round(x * k) / k;
 }
 
-/** Normalize the original adapter's Product shape into a compact leaderboard row. */
+/** Map the original adapter's Product shape into a compact leaderboard row. */
 function normalizeProduct(platform, p) {
   const price = Number(p.priceYuan);
   if (!(price > 0)) return null;
@@ -72,7 +175,7 @@ function normalizeProduct(platform, p) {
   };
 }
 
-/** Relative-to-category score: lower price (45%) + higher sales volume (55%), both log-scaled. */
+/** Relative-to-pool score: lower price (45%) + higher sales volume (55%), both log-scaled. */
 function rankItems(items) {
   if (items.length === 0) return items;
   const prices = items.map((x) => Math.log(Math.max(0.01, x.price)));
@@ -87,36 +190,11 @@ function rankItems(items) {
   });
 }
 
-async function fetchKeyword(registry, keyword, warnings, categoryId) {
-  const out = [];
-  for (const platform of ["taobao", "pdd"]) {
-    const adapter = registry.get(platform);
-    if (!adapter) continue;
-    try {
-      let rows;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          rows = await adapter.search({
-            keyWords: keyword,
-            pageSize: 20,
-            sort: "2",
-            platform: platform === "pdd" ? "pdd" : "taobao",
-          });
-          if (Array.isArray(rows) && rows.length > 0) break;
-        } catch (err) {
-          if (attempt === 1) throw err;
-        }
-      }
-      for (const raw of rows || []) {
-        const item = normalizeProduct(platform, raw);
-        if (item) out.push(item);
-      }
-    } catch (err) {
-      const c = classifyUpstreamError(err);
-      warnings.push({ category: categoryId, platform, keyword, code: c.code, message: err?.message || String(err) });
-    }
-  }
-  return out;
+function matchesSub(item, sub) {
+  const text = item.title || "";
+  if (sub.groupId === "women" && FEMALE_WORDS.some((w) => text.includes(w))) return false;
+  if (sub.groupId === "men" && MALE_WORDS.some((w) => text.includes(w))) return false;
+  return true;
 }
 
 function pickTop(items, n) {
@@ -148,20 +226,39 @@ function pickTop(items, n) {
   return picked;
 }
 
-function matchesCategory(item, category) {
-  const title = `${item.title} ${item.brand || ""}`;
-  if (category.exclude?.some((w) => title.includes(w))) return false;
-  if (!category.require) return true;
-  return category.require.some((w) => title.includes(w));
-}
-
 function displaySales(n) {
   const x = Number(n) || 0;
   if (x >= 10000) return `${(x / 10000).toFixed(x >= 100000 ? 0 : 1).replace(/\.0$/, "")}万+`;
   return String(x);
 }
 
-async function sealedBuyUrl(ownerState, runtime, item) {
+/** Shared keyword cache so overlapping subcategories don't re-query upstream. */
+function createSearchCache(runtime, warnings) {
+  const cache = new Map();
+  return async function fetchKeyword(platform, keyword) {
+    const key = `${platform}:${keyword}`;
+    if (cache.has(key)) return cache.get(key);
+    const adapter = runtime.registry.get(platform);
+    if (!adapter) return [];
+    let rows = [];
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        rows = await adapter.search({ keyWords: keyword, pageSize: 20 });
+        if (Array.isArray(rows) && rows.length > 0) break;
+      } catch (err) {
+        if (attempt === 1) {
+          const c = classifyUpstreamError(err);
+          warnings.push({ platform, keyword, code: c.code, message: err?.message || String(err) });
+        }
+      }
+    }
+    const out = (rows || []).map((p) => normalizeProduct(platform, p)).filter(Boolean);
+    cache.set(key, out);
+    return out;
+  };
+}
+
+async function convertItem(ownerState, runtime, item) {
   const ownerRef = ownerState.lock.payload.taobaoPidFingerprint;
   const ownerPublic = {
     ref: ownerRef,
@@ -187,75 +284,118 @@ async function sealedBuyUrl(ownerState, runtime, item) {
         linkGuard: guard,
       };
     } catch (err) {
-      if (attempt === 1) return { buyUrl: null, linkError: { code: classifyUpstreamError(err).code, message: err?.message || String(err) } };
+      if (attempt === 1) {
+        return { buyUrl: null, linkError: { code: classifyUpstreamError(err).code, message: err?.message || String(err) } };
+      }
     }
   }
   return { buyUrl: null };
 }
 
-export async function generateRankings({ write = true, now = new Date(), concurrency = 4 } = {}) {
+async function mapWithConcurrency(items, limit, fn) {
+  let idx = 0;
+  const out = new Array(items.length);
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (idx < items.length) {
+      const i = idx++;
+      out[i] = await fn(items[i], i);
+    }
+  }));
+  return out;
+}
+
+export async function generateRankings({ write = true, now = new Date(), searchConcurrency = 8, convertConcurrency = 8 } = {}) {
   const ownerState = loadOwnerState();
   if (!ownerState || ownerState.invalid) throw new Error(`服务端签名校验失败：${ownerState?.reason || "not configured"}`);
   const verified = verifyOwnerLock(ownerState.lock);
   if (!verified.ok) throw new Error(`签名锁校验失败：${verified.reason}`);
   const runtime = await createLoyaltyRuntime(ownerState);
   const warnings = [];
-  const categories = [];
+  const fetchKeyword = createSearchCache(runtime, warnings);
 
-  let idx = 0;
-  async function worker() {
-    while (idx < CATEGORIES.length) {
-      const cat = CATEGORIES[idx++];
-      const keywordRows = new Map();
-      await Promise.all(
-        cat.keywords.map(async (kw) => {
-          const rows = await fetchKeyword(runtime.registry, kw, warnings, cat.id);
-          keywordRows.set(kw, rows);
-        }),
-      );
-      const pool = [];
-      for (const [kw, rows] of keywordRows) {
-        for (const r of rows) pool.push({ keyword: kw, ...r });
-      }
-      const filtered = pool.filter((x) => matchesCategory(x, cat));
-      const topped = pickTop(filtered.length >= 5 ? filtered : pool, 5);
-      const items = [];
-      for (const item of topped) {
-        const sealed = await sealedBuyUrl(ownerState, runtime, item);
-        items.push({ ...item, salesLabel: displaySales(item.sales), ...sealed });
-      }
-      categories.push({
-        id: cat.id,
-        name: cat.name,
-        icon: cat.icon,
-        keywords: cat.keywords,
-        hotKeyword: cat.hotKeyword,
-        updatedAt: now.toISOString(),
-        itemCount: items.length,
-        items,
-      });
-      console.log(`[rankings] ${cat.name}: ${items.length} / pool ${pool.length}`);
+  // Collect unique (platform, keyword) queries across all subcategories.
+  const queries = [];
+  for (const sub of ALL_SUBS) {
+    for (const kw of sub.keywords) {
+      for (const platform of ["taobao", "pdd"]) queries.push({ platform, keyword: kw });
     }
   }
+  const seenQuery = new Set();
+  const uniqueQueries = queries.filter((q) => {
+    const k = `${q.platform}:${q.keyword}`;
+    if (seenQuery.has(k)) return false;
+    seenQuery.add(k);
+    return true;
+  });
+  await mapWithConcurrency(uniqueQueries, searchConcurrency, async (q) => {
+    await fetchKeyword(q.platform, q.keyword);
+  });
+  console.log(`[rankings] searched ${uniqueQueries.length} platform-keyword combinations`);
 
-  await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  categories.sort((a, b) => CATEGORIES.findIndex((x) => x.id === a.id) - CATEGORIES.findIndex((x) => x.id === b.id));
+  // Build 5 items per second-level subcategory, then deduplicate conversion targets.
+  const subResults = [];
+  for (const sub of ALL_SUBS) {
+    const pool = [];
+    for (const kw of sub.keywords) {
+      for (const platform of ["taobao", "pdd"]) {
+        const rows = await fetchKeyword(platform, kw);
+        for (const item of rows) pool.push({ keyword: kw, ...item });
+      }
+    }
+    const filtered = pool.filter((x) => matchesSub(x, sub));
+    const chosen = pickTop(filtered.length >= 5 ? filtered : pool, 5);
+    subResults.push({ sub, chosen, poolSize: filtered.length });
+  }
 
+  const uniqueItems = new Map();
+  for (const { chosen } of subResults) {
+    for (const item of chosen) uniqueItems.set(`${item.platform}:${item.goodsId}`, item);
+  }
+  const allItems = [...uniqueItems.values()];
+  console.log(`[rankings] picked ${allItems.length} unique items across ${subResults.length} subcategories`);
+  const converted = await mapWithConcurrency(allItems, convertConcurrency, (item) => convertItem(ownerState, runtime, item));
+  const sealedByKey = new Map(allItems.map((item, i) => [`${item.platform}:${item.goodsId}`, converted[i]]));
+
+  const groups = GROUPS.map((g) => ({
+    id: g.id,
+    name: g.name,
+    icon: g.icon,
+    updatedAt: now.toISOString(),
+    subcategories: subResults
+      .filter((r) => r.sub.groupId === g.id)
+      .map(({ sub, chosen, poolSize }) => ({
+        id: sub.id,
+        name: sub.name,
+        keywords: sub.keywords,
+        ...(sub.description ? { description: sub.description } : {}),
+        updatedAt: now.toISOString(),
+        poolSize,
+        itemCount: chosen.length,
+        items: chosen.map((item) => ({
+          ...item,
+          salesLabel: displaySales(item.sales),
+          ...(sealedByKey.get(`${item.platform}:${item.goodsId}`) || { buyUrl: null }),
+        })),
+      })),
+  }));
+
+  const totalItems = groups.reduce((s, g) => s + g.subcategories.reduce((a, c) => a + c.items.length, 0), 0);
   const doc = {
-    version: 1,
+    version: 2,
     generatedAt: now.toISOString(),
     schedule: "10:00, 18:00 Asia/Shanghai",
-    rankingRule: "综合淘宝/天猫与拼多多的券后价和销量（对数归一化，价格 45%、销量 55%，单平台最多 3 个）",
-    platformCount: 2,
-    categoryCount: categories.length,
+    rankingRule: "综合淘宝/天猫与拼多多的券后价和销量（对数归一化，价格 45%、销量 55%，单平台最多 3 件）",
+    groupCount: groups.length,
+    subcategoryCount: ALL_SUBS.length,
+    totalItems,
     warnings: warnings.slice(0, 60),
-    categories,
+    groups,
   };
   if (write) {
     const tmp = `${OUTPUT_FILE}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(doc), "utf8");
     fs.renameSync(tmp, OUTPUT_FILE);
-    console.log(`[rankings] wrote ${OUTPUT_FILE} (${fs.statSync(OUTPUT_FILE).size} bytes), warnings=${warnings.length}`);
+    console.log(`[rankings] wrote ${OUTPUT_FILE} (${fs.statSync(OUTPUT_FILE).size} bytes), warnings=${warnings.length}, totalItems=${totalItems}`);
   }
   return doc;
 }
