@@ -20,16 +20,22 @@
   const PLATFORM_SHORT = { taobao: "淘宝 / 天猫", pdd: "拼多多" };
   const PLATFORM_ACTION = { taobao: "去淘宝下单", pdd: "去拼多多下单" };
 
-  const state = { mode: "search", loading: false, seq: 0, candidates: [] };
+  const state = { mode: "rank", loading: false, seq: 0, candidates: [], rankings: null, rankCategory: null };
 
   const $ = (id) => document.getElementById(id);
   const queryEl = $("query");
   const sameRefEl = $("sameRef");
   const sameTitleEl = $("sameTitle");
+  const tabRank = $("tabRank");
   const tabSearch = $("tabSearch");
   const tabSame = $("tabSame");
+  const rankPanel = $("rankPanel");
   const searchPanel = $("searchPanel");
   const samePanel = $("samePanel");
+  const rankCats = $("rankCats");
+  const rankList = $("rankList");
+  const rankMeta = $("rankMeta");
+  const searchPlatforms = $("searchPlatforms");
   const loadingEl = $("loading");
   const loadingText = $("loadingText");
   const loadingHint = $("loadingHint");
@@ -140,14 +146,104 @@
       return;
     }
     state.mode = mode;
+    tabRank.classList.toggle("is-active", mode === "rank");
     tabSearch.classList.toggle("is-active", mode === "search");
     tabSame.classList.toggle("is-active", mode === "same");
+    tabRank.setAttribute("aria-selected", String(mode === "rank"));
     tabSearch.setAttribute("aria-selected", String(mode === "search"));
     tabSame.setAttribute("aria-selected", String(mode === "same"));
+    rankPanel.hidden = mode !== "rank";
     searchPanel.hidden = mode !== "search";
     samePanel.hidden = mode !== "same";
+    searchPlatforms.hidden = mode === "rank";
     resultsEl.hidden = true;
     errorBox.hidden = true;
+  }
+
+  function rankTimeText(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${mm}-${dd} ${hh}:${min} 更新`;
+  }
+
+  function rankCardHtml(item, index) {
+    const cls = platformClass(item.platform);
+    const label = PLATFORM_ACTION[item.platform] || "去平台下单";
+    const shop = item.shop || item.brand || "";
+    return `<article class="rank-item ${index === 0 ? "is-top" : ""}">
+      <div class="rank-num">${index + 1}</div>
+      <div class="rank-body">
+        <div class="rank-topline">
+          <span class="platform-badge ${cls}">${esc(PLATFORM_SHORT[item.platform] || item.platform)}</span>
+          ${shopTypeText(item.shopType) ? `<span class="shop-type">${esc(shopTypeText(item.shopType))}</span>` : ""}
+        </div>
+        <h4 class="rank-title">${esc(item.title)}</h4>
+        <div class="rank-price-row">
+          <span class="rank-price"><small>¥</small>${esc(money(item.price))}</span>
+          ${Number(item.coupon) > 0 ? `<span class="coupon-tag">券 ¥${esc(money(item.coupon))}</span>` : ""}
+          <span class="rank-sales">月销 ${esc(item.salesLabel || sales(item.sales))}</span>
+          ${item.valueScore != null ? `<span class="rank-score">性价比 ${esc(item.valueScore)}</span>` : ""}
+        </div>
+        ${shop ? `<div class="rank-shop">${esc(shop)}${item.spec ? ` · ${esc(item.spec)}` : ""}</div>` : ""}
+        ${buyActionsHtml(item.buyUrl, item.platform)}
+      </div>
+    </article>`;
+  }
+
+  function renderRankings(data) {
+    state.rankings = data;
+    const cats = Array.isArray(data.categories) ? data.categories : [];
+    rankMeta.textContent = data.generatedAt ? rankTimeText(data.generatedAt) : "每天 10:00 / 18:00 更新";
+    if (!cats.length) {
+      rankCats.innerHTML = "";
+      rankList.innerHTML = '<div class="rank-empty">榜单正在生成，请稍后再来，或切换到「搜商品」直接找。</div>';
+      return;
+    }
+    if (!state.rankCategory || !cats.some((c) => c.id === state.rankCategory)) {
+      state.rankCategory = cats[0].id;
+    }
+    rankCats.innerHTML = cats
+      .map((c) => `<button class="rank-cat ${c.id === state.rankCategory ? "is-active" : ""}" type="button" data-rank-cat="${esc(c.id)}">${esc(c.icon || "")} ${esc(c.name)}</button>`)
+      .join("");
+    renderRankCategory();
+  }
+
+  function renderRankCategory() {
+    const cats = state.rankings?.categories || [];
+    const cat = cats.find((c) => c.id === state.rankCategory) || cats[0];
+    if (!cat) return;
+    rankCats.querySelectorAll(".rank-cat").forEach((b) => {
+      b.classList.toggle("is-active", b.getAttribute("data-rank-cat") === cat.id);
+    });
+    const items = Array.isArray(cat.items) ? cat.items : [];
+    const head = `<div class="rank-head"><h3>${esc(cat.icon || "")} ${esc(cat.name)} · 5 件精选</h3><span>${esc(rankTimeText(cat.updatedAt || state.rankings.generatedAt))}</span></div>
+      <p class="rank-note">综合淘宝/天猫与拼多多的券后价和销量排序；价格、券以结算页为准。</p>`;
+    rankList.innerHTML = head + (items.length
+      ? items.map(rankCardHtml).join("")
+      : '<div class="rank-empty">这个品类本次没有抓到商品，换个品类看看，或直接搜商品。</div>');
+  }
+
+  async function loadRankings({ force = false } = {}) {
+    if (state.rankings && !force) return;
+    rankMeta.textContent = "正在加载榜单…";
+    const base = location.pathname.replace(/[^/]*$/, "");
+    const url = `${base}rankings.json?t=${Date.now()}`;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderRankings(data);
+    } catch {
+      rankMeta.textContent = "榜单暂未就绪";
+      rankList.innerHTML = '<div class="rank-empty">榜单暂时没加载出来，可以切到「搜商品」直接找，或稍后再打开。</div>';
+    }
   }
 
   function showError(title, message, { titleButton = false } = {}) {
@@ -493,9 +589,19 @@
 
   function init() {
     applyPrefs();
+    setMode("rank", { silent: true });
 
+    tabRank.addEventListener("click", () => setMode("rank"));
     tabSearch.addEventListener("click", () => setMode("search"));
     tabSame.addEventListener("click", () => setMode("same"));
+
+    rankCats.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-rank-cat]");
+      if (!btn) return;
+      state.rankCategory = btn.getAttribute("data-rank-cat");
+      renderRankCategory();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
     document.querySelectorAll(".platform-check").forEach((c) => {
       c.addEventListener("change", () => {
@@ -535,7 +641,7 @@
       });
     });
 
-    resultsEl.addEventListener("click", (e) => {
+    function handleCardClick(e) {
       const copyBtn = e.target.closest("[data-copy]");
       if (copyBtn) {
         e.preventDefault();
@@ -549,7 +655,9 @@
       }
       const buy = e.target.closest("[data-buy]");
       if (buy) showToast("正在打开 App…如果没反应，就点「复制链接」");
-    });
+    }
+    resultsEl.addEventListener("click", handleCardClick);
+    rankList.addEventListener("click", handleCardClick);
 
     errorTitleBtn.addEventListener("click", () => openTitleField());
 
@@ -567,6 +675,8 @@
       seen = false;
     }
     if (!seen) showIntro();
+
+    loadRankings();
 
     // Deep link: ?q=抽纸  or  ?same=<标题或链接> — enables one-tap sharing.
     const params = new URLSearchParams(location.search);
@@ -588,4 +698,3 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
-

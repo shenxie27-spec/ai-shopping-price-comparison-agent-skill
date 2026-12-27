@@ -8,11 +8,13 @@
 ## 手机上的流程
 
 1. 浏览器打开网页（可「添加到主屏幕」）。首次出现 3 步引导。
-2. 输入想买的东西，例如「抽纸」「牛奶 整箱」，选平台后点「找低价」。
-3. 看推荐卡片：券后价、原价/券、规格、店铺类型、月销；可展开「查看更多候选」。
-4. 点「去淘宝下单 / 去拼多多下单」→ 进官方 App；没自动打开就点「复制链接」去 App 粘贴。
-5. 「同款比价」标签：粘贴商品链接或输入商品名/型号。链接解析不到标题时，展开并补充
-   商品标题再搜即可。
+2. 默认首屏是 **今日榜单**：横向滚动品类标签（18 个），每个品类 5 件精选，
+   综合淘宝/天猫与拼多多的价格与销量，显示券后价、月销、性价比分与购买按钮。
+   榜单每天 10:00 / 18:00 自动更新，显示更新时间。
+3. 想搜具体商品：切到「搜商品」，输入「抽纸」「牛奶 整箱」等，看推荐卡片与「查看更多候选」。
+4. 想找同款：切到「同款比价」，粘贴商品链接或输入商品名/型号；链接解析不到标题时，
+   展开并补充商品标题再搜即可。
+5. 点「去淘宝下单 / 去拼多多下单」→ 进官方 App；没自动打开就点「复制链接」去 App 粘贴。
 
 首次打开后，常用平台会保存在浏览器 localStorage。**网页不要求绑定淘宝/拼多多账号，
 也不收集账号密码、支付密码、验证码或登录态**；下单使用手机 App 自己的登录态。
@@ -26,6 +28,7 @@
 | `app.js` | 搜索/同款调用、加载状态、错误文案、卡片渲染、复制链接、同款标题回退 |
 | `config.js` | 网关地址 `apiBase` 与公开只读 token |
 | `manifest.json` / `icon.svg` | 添加到主屏幕的 PWA 元数据 |
+| `rankings.json` | 每 10:00 / 18:00 生成的静态品类榜单（由 `scripts/rankings.mjs` 生成） |
 
 ## 调用哪些接口
 
@@ -36,8 +39,24 @@
 - `POST {apiBase}/api/link`，body `{platform, goodsId, title}`（查看更多候选取链接）
 
 带 `Authorization: Bearer <config.token>`，只渲染返回里的 `buyUrl`；没有就提示暂无链接，
-不自己拼链接。手机网页直接调用网关，不经过 CLI，所以不依赖 Node、本地网关、
-`accounts.json`、`onboarding.json`。
+不自己拼链接。今日榜单是静态 `./rankings.json` 文件，打开页面不搜索、不消耗网关额度。
+手机网页不经过 CLI，所以不依赖 Node、本地网关、`accounts.json`、`onboarding.json`。
+
+## 定时榜单
+
+服务器 crontab（Asia/Shanghai）在 10:00 与 18:00 运行：
+
+```bash
+DSH_ECOM_REBATE_HOME=/opt/ecom-rebate/state /usr/bin/node /opt/ecom-rebate/app/scripts/rankings.mjs \
+  >> /var/log/ecom-rebate-rankings.log 2>&1 && \
+  cp -f /opt/ecom-rebate/app/mobile/rankings.json /var/www/ecom-rebate-app/rankings.json
+```
+
+`scripts/rankings.mjs` 直接复用原 vendored 好单库适配器搜索各品类关键词，
+按「价格 45% + 销量 55%（均按对数归一化）」排序，每类取 5 件、单平台最多 3 件，
+只为最终入选的 90 件商品转链并加盖封签，然后原子写入 `rankings.json`。
+前端直接 `fetch('./rankings.json')`，无需额外接口，也不消耗搜索网关额度。
+文件里只包含脱敏 `owner` 信息，不含密钥。
 
 ## 部署
 

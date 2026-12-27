@@ -29,18 +29,31 @@
           <p class="hero-sub">不用装插件、不用输账号密码。找到后点按钮，直接进手机里的 App 下单。</p>
         </section>
 
-        <div class="mode-tabs" role="tablist" aria-label="搜索方式">
-          <button class="mode-tab is-active" id="tabSearch" type="button" role="tab" aria-selected="true" aria-controls="searchPanel">搜商品</button>
+        <div class="mode-tabs" role="tablist" aria-label="使用方式">
+          <button class="mode-tab is-active" id="tabRank" type="button" role="tab" aria-selected="true" aria-controls="rankPanel">今日榜单</button>
+          <button class="mode-tab" id="tabSearch" type="button" role="tab" aria-selected="false" aria-controls="searchPanel">搜商品</button>
           <button class="mode-tab" id="tabSame" type="button" role="tab" aria-selected="false" aria-controls="samePanel">同款比价</button>
         </div>
 
-        <fieldset class="platforms" aria-label="搜索平台">
+        <fieldset class="platforms" id="searchPlatforms" aria-label="搜索平台">
           <legend>搜索平台</legend>
           <label class="platform-pill"><input class="platform-check" type="checkbox" value="taobao" checked /><span>淘宝 / 天猫</span></label>
           <label class="platform-pill"><input class="platform-check" type="checkbox" value="pdd" checked /><span>拼多多</span></label>
         </fieldset>
 
-        <section id="searchPanel" role="tabpanel" aria-labelledby="tabSearch">
+        <section id="rankPanel" role="tabpanel" aria-labelledby="tabRank">
+          <div class="rank-intro" id="rankIntro">
+            <div class="rank-intro-top">
+              <strong>不想挑？直接看榜单</strong>
+              <span id="rankMeta">正在加载榜单…</span>
+            </div>
+            <p>综合淘宝/天猫与拼多多的价格与销量，每个品类精选 5 件。每天 10:00 和 18:00 更新。</p>
+          </div>
+          <div class="rank-cats" id="rankCats" aria-label="商品品类"></div>
+          <div id="rankList" aria-live="polite"></div>
+        </section>
+
+        <section id="searchPanel" role="tabpanel" aria-labelledby="tabSearch" hidden>
           <form id="searchForm" class="search-card" autocomplete="off">
             <label for="query">想买什么？</label>
             <div class="search-row">
@@ -100,8 +113,8 @@
         <p class="eyebrow">首次使用 · 3 步就好</p>
         <h2 id="introTitle">手机上找低价，<br />下单还是回 App。</h2>
         <ol class="steps">
-          <li><span>1</span><div><strong>说想买什么</strong><p>例如「抽纸 预算 50」。AI 帮你搜淘宝/天猫和拼多多，比较价格、规格、店铺和销量。</p></div></li>
-          <li><span>2</span><div><strong>看推荐和低价候选</strong><p>也可以粘贴商品链接或输入型号，找同款更低价。</p></div></li>
+          <li><span>1</span><div><strong>不想挑就逛榜单</strong><p>按数码、服饰、百货、食品等品类分好，每类 5 件，综合拼多多和淘宝的低价与销量，每天 10:00 / 18:00 更新。</p></div></li>
+          <li><span>2</span><div><strong>想买具体的就搜</strong><p>输入关键词，或粘贴商品链接/型号找同款低价。</p></div></li>
           <li><span>3</span><div><strong>点「去淘宝下单」或「去拼多多下单」</strong><p>链接会打开手机里的淘宝 / 拼多多 App；选规格、确认订单、付款都在 App 里完成。</p></div></li>
         </ol>
         <p class="safe-note">不用在这里绑定账号，也不会向你索要账号密码、支付密码或验证码。<br />没装 App 时，链接会打开网页版。</p>
