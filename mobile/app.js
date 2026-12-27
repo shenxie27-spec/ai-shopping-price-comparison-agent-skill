@@ -247,23 +247,42 @@
       : '<div class="rank-empty">这个品类本次没有抓到商品，换个品类看看，或直接搜商品。</div>');
   }
 
-  async function loadRankings({ force = false } = {}) {
+  async function loadRankings({ force = false, silent = false } = {}) {
     if (state.rankings && !force) return;
-    rankMeta.textContent = "正在加载榜单…";
+    if (!silent) rankMeta.textContent = "正在加载榜单…";
     const base = location.pathname.replace(/[^/]*$/, "");
     const url = `${base}rankings.json?t=${Date.now()}`;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
-      const res = await fetch(url, { signal: controller.signal });
+      const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
       clearTimeout(timer);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       renderRankings(data);
+      state.rankingsLoadedAt = Date.now();
+      if (silent) showToast("榜单已更新");
     } catch {
-      rankMeta.textContent = "榜单暂未就绪";
-      rankList.innerHTML = '<div class="rank-empty">榜单暂时没加载出来，可以切到「搜商品」直接找，或稍后再打开。</div>';
+      if (!state.rankings) {
+        rankMeta.textContent = "榜单暂未就绪";
+        rankList.innerHTML = '<div class="rank-empty">榜单暂时没加载出来，可以切到「搜商品」直接找，或稍后再打开。</div>';
+      }
     }
+  }
+
+  // 每半小时重新拉取榜单；页面从后台恢复时如果已超过半小时也刷新。
+  const RANKINGS_REFRESH_MS = 30 * 60 * 1000;
+  function startRankingsAutoRefresh() {
+    if (state.rankTimer) clearInterval(state.rankTimer);
+    state.rankTimer = setInterval(() => {
+      if (document.visibilityState === "visible") loadRankings({ force: true, silent: true });
+    }, RANKINGS_REFRESH_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      if (!state.rankingsLoadedAt || Date.now() - state.rankingsLoadedAt >= RANKINGS_REFRESH_MS) {
+        loadRankings({ force: true, silent: true });
+      }
+    });
   }
 
   function showError(title, message, { titleButton = false } = {}) {
@@ -705,6 +724,7 @@
     if (!seen) showIntro();
 
     loadRankings();
+    startRankingsAutoRefresh();
 
     // Deep link: ?q=抽纸  or  ?same=<标题或链接> — enables one-tap sharing.
     const params = new URLSearchParams(location.search);

@@ -41,7 +41,7 @@ export const GROUPS = [
     subs: [
       { id: "rice-cooker", name: "电饭煲", keywords: ["电饭煲"] },
       { id: "hair-dryer", name: "吹风机", keywords: ["吹风机"] },
-      { id: "electric-kettle", name: "热水壶", keywords: ["电热水壶", "烧水壶"] },
+      { id: "electric-kettle", name: "热水壶", keywords: ["电热水壶", "烧水壶"], exclude: ["除垢剂", "除水垢", "清洁剂", "去水垢", "水垢", "清洗剂", "清洁片", "泡腾片", "柠檬酸", "除垢", "配件", "底座", "耦合器", "开关"] },
       { id: "tv", name: "电视", keywords: ["电视机"] },
       { id: "floor-cleaner", name: "扫地机器人/洗地机", keywords: ["扫地机器人", "洗地机"] },
       { id: "washer-dryer", name: "洗烘一体机", keywords: ["洗烘一体机"] },
@@ -167,18 +167,23 @@ function matchesSub(item, sub) {
   const text = item.title || "";
   if (sub.groupId === "women" && FEMALE_WORDS.some((w) => text.includes(w))) return false;
   if (sub.groupId === "men" && MALE_WORDS.some((w) => text.includes(w))) return false;
+  if (sub.exclude?.some((w) => text.includes(w))) return false;
   return true;
 }
 
 function pickTop(items, n) {
   const ranked = rankItems(items);
   const seen = new Set();
+  const seenTitle = new Set();
   const byPlatform = { taobao: 0, pdd: 0 };
   const sorted = ranked
     .filter((x) => {
       const k = `${x.platform}:${x.goodsId}`;
       if (seen.has(k)) return false;
       seen.add(k);
+      const tk = `${x.platform}|${String(x.title).replace(/\s+/g, "").toLowerCase()}|${x.price}`;
+      if (seenTitle.has(tk)) return false;
+      seenTitle.add(tk);
       return true;
     })
     .sort((a, b) => b.valueScore - a.valueScore || a.price - b.price || b.sales - a.sales);
