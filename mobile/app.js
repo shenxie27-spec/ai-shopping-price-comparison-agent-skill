@@ -198,7 +198,7 @@
   function renderRankings(data) {
     state.rankings = data;
     const groups = Array.isArray(data.groups) ? data.groups : (Array.isArray(data.categories) ? data.categories : []);
-    rankMeta.textContent = data.generatedAt ? rankTimeText(data.generatedAt) : "每天 10:00 / 18:00 更新";
+    rankMeta.textContent = data.generatedAt ? rankTimeText(data.generatedAt) : "每 30 分钟更新";
     if (!groups.length) {
       rankGroups.innerHTML = "";
       rankSubs.innerHTML = "";

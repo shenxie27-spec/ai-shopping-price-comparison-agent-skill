@@ -4,7 +4,7 @@
  * Structure: 7 first-level categories (no products shown) -> second-level
  * subcategories -> 5 products each, ranked across Taobao/Tmall and PDD by
  * price (45%) + sales volume (55%). Only final picks are converted to sealed
- * buy URLs. Schedule: 10:00 and 18:00 Asia/Shanghai (cron on the server).
+ * buy URLs. Schedule: every 30 minutes (cron on the server).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -361,7 +361,7 @@ export async function generateRankings({ write = true, now = new Date(), searchC
   const doc = {
     version: 2,
     generatedAt: now.toISOString(),
-    schedule: "10:00, 18:00 Asia/Shanghai",
+    schedule: "every 30 minutes (cron on the server)",
     rankingRule: "综合淘宝/天猫与拼多多的券后价和销量（对数归一化，价格 45%、销量 55%，单平台最多 3 件）",
     groupCount: groups.length,
     subcategoryCount: ALL_SUBS.length,
