@@ -1,7 +1,7 @@
 /**
  * Category leaderboard generator for the mobile-first shopping page.
  *
- * Structure: 10 first-level categories (no products shown) -> second-level
+ * Structure: 7 first-level categories (no products shown) -> second-level
  * subcategories -> 5 products each, ranked across Taobao/Tmall and PDD by
  * price (45%) + sales volume (55%). Only final picks are converted to sealed
  * buy URLs. Schedule: 10:00 and 18:00 Asia/Shanghai (cron on the server).
@@ -25,18 +25,6 @@ const OUTPUT_FILE = path.join(PUBLIC_DIR, "rankings.json");
  */
 export const GROUPS = [
   {
-    id: "digital", name: "数码电子", icon: "📱",
-    subs: [
-      { id: "smartphone", name: "智能手机", keywords: ["智能手机"] },
-      { id: "laptop", name: "笔记本电脑", keywords: ["笔记本电脑"] },
-      { id: "bluetooth-earbuds", name: "蓝牙耳机", keywords: ["蓝牙耳机"] },
-      { id: "tablet", name: "平板电脑", keywords: ["平板电脑"] },
-      { id: "smart-watch", name: "智能手表/手环", keywords: ["智能手表", "智能手环"] },
-      { id: "ai-glasses", name: "AI眼镜", keywords: ["AI眼镜", "智能眼镜"] },
-      { id: "action-camera", name: "运动相机", keywords: ["运动相机"] },
-    ],
-  },
-  {
     id: "phone-accessories", name: "手机配件", icon: "🔌",
     subs: [
       { id: "phone-case", name: "手机壳", keywords: ["手机壳"] },
@@ -54,9 +42,6 @@ export const GROUPS = [
       { id: "rice-cooker", name: "电饭煲", keywords: ["电饭煲"] },
       { id: "hair-dryer", name: "吹风机", keywords: ["吹风机"] },
       { id: "electric-kettle", name: "热水壶", keywords: ["电热水壶", "烧水壶"] },
-      { id: "air-conditioner", name: "空调", keywords: ["空调"] },
-      { id: "fridge", name: "冰箱", keywords: ["冰箱"] },
-      { id: "washer", name: "洗衣机", keywords: ["洗衣机"] },
       { id: "tv", name: "电视", keywords: ["电视机"] },
       { id: "floor-cleaner", name: "扫地机器人/洗地机", keywords: ["扫地机器人", "洗地机"] },
       { id: "washer-dryer", name: "洗烘一体机", keywords: ["洗烘一体机"] },
@@ -124,26 +109,6 @@ export const GROUPS = [
       { id: "whisky", name: "洋酒/威士忌", keywords: ["威士忌", "洋酒"] },
       { id: "rice-wine", name: "黄酒/米酒", keywords: ["黄酒", "米酒"] },
       { id: "gift-wine", name: "年份/礼盒酒", keywords: ["酒礼盒", "白酒礼盒"] },
-    ],
-  },
-  {
-    id: "bathroom", name: "卫浴", icon: "🚿",
-    subs: [
-      { id: "smart-toilet", name: "智能马桶/坐便器", keywords: ["智能马桶", "坐便器"] },
-      { id: "vanity", name: "浴室柜", keywords: ["浴室柜"] },
-      { id: "faucet", name: "花洒/龙头（卫浴五金）", keywords: ["花洒", "龙头 卫浴"] },
-      { id: "bath-heater", name: "浴霸/集成吊顶", keywords: ["浴霸", "集成吊顶"] },
-      { id: "shower-room", name: "淋浴房", keywords: ["淋浴房"] },
-    ],
-  },
-  {
-    id: "home-improvement", name: "家装", icon: "🏠",
-    subs: [
-      { id: "lighting", name: "灯具照明（吸顶灯/吊灯）", keywords: ["吸顶灯", "吊灯"] },
-      { id: "kitchen-hardware", name: "厨房五金", keywords: ["厨房五金", "厨房挂件"] },
-      { id: "custom-furniture", name: "全屋定制", keywords: ["全屋定制"] },
-      { id: "smart-lock", name: "智能门锁", keywords: ["智能门锁", "指纹锁"] },
-      { id: "tiles-flooring", name: "瓷砖地板", keywords: ["瓷砖", "地板"] },
     ],
   },
 ];
