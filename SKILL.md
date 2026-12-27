@@ -78,7 +78,7 @@ node "{SKILL_DIR}\scripts\shop.mjs" status
 - **不用安装、不用登录、不用输入淘宝/拼多多账号密码、不用 API Key**。
 - 在手机浏览器打开即可，也可以「添加到主屏幕」。
 - 首次打开有 3 步引导，默认首屏是 **今日榜单**：9 个一级分类（只导航、不展示商品）→
-  63 个二级细分品类 × 5 件精选，综合淘宝/天猫与拼多多的价格和销量，每天 10:00 / 18:00 更新；
+  66 个二级细分品类 × 5 件精选，综合淘宝/天猫与拼多多的价格和销量，每天 10:00 / 18:00 更新；
   适合选择困难的用户直接挑。
 - 想找具体商品可切「搜商品」；「同款比价」可以粘贴商品链接或输入商品名/型号，
   链接读不出标题时让用户补充商品标题。
@@ -269,3 +269,4 @@ node "{SKILL_DIR}\scripts\shop.mjs" accounts remove <id>
 | [references/accounts.md](references/accounts.md) | 购物账号字段、账号隐私、浏览器登录态 |
 | [references/security.md](references/security.md) | 链接签名/封签与配置保护如何实现 |
 | [references/api-contract.md](references/api-contract.md) | 好单库接口、字段含义与排查上游错误 |
+

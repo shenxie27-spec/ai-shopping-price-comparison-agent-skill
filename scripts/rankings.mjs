@@ -44,6 +44,9 @@ export const GROUPS = [
   {
     id: "appliances", name: "家用电器", icon: "🔧",
     subs: [
+      { id: "rice-cooker", name: "电饭煲", keywords: ["电饭煲"] },
+      { id: "hair-dryer", name: "吹风机", keywords: ["吹风机"] },
+      { id: "electric-kettle", name: "热水壶", keywords: ["电热水壶", "烧水壶"] },
       { id: "air-conditioner", name: "空调", keywords: ["空调"] },
       { id: "fridge", name: "冰箱", keywords: ["冰箱"] },
       { id: "washer", name: "洗衣机", keywords: ["洗衣机"] },
