@@ -1,7 +1,7 @@
 /**
  * Category leaderboard generator for the mobile-first shopping page.
  *
- * Structure: 9 first-level categories (no products shown) -> second-level
+ * Structure: 10 first-level categories (no products shown) -> second-level
  * subcategories -> 5 products each, ranked across Taobao/Tmall and PDD by
  * price (45%) + sales volume (55%). Only final picks are converted to sealed
  * buy URLs. Schedule: 10:00 and 18:00 Asia/Shanghai (cron on the server).
@@ -34,11 +34,18 @@ export const GROUPS = [
       { id: "smart-watch", name: "智能手表/手环", keywords: ["智能手表", "智能手环"] },
       { id: "ai-glasses", name: "AI眼镜", keywords: ["AI眼镜", "智能眼镜"] },
       { id: "action-camera", name: "运动相机", keywords: ["运动相机"] },
-      {
-        id: "phone-accessories", name: "手机配件",
-        keywords: ["手机壳", "钢化膜", "充电宝", "数据线"],
-        description: "手机壳、钢化膜、充电器/数据线、充电宝、支架、防窥膜、挂绳等",
-      },
+    ],
+  },
+  {
+    id: "phone-accessories", name: "手机配件", icon: "🔌",
+    subs: [
+      { id: "phone-case", name: "手机壳", keywords: ["手机壳"] },
+      { id: "screen-protector", name: "钢化膜/AR增透膜", keywords: ["钢化膜", "AR增透膜"] },
+      { id: "charger-cable", name: "充电器/数据线", keywords: ["充电器", "数据线"] },
+      { id: "power-bank", name: "移动电源（充电宝）", keywords: ["充电宝", "移动电源"] },
+      { id: "phone-holder", name: "手机支架（磁吸/车载）", keywords: ["手机支架", "车载支架"] },
+      { id: "privacy-film", name: "防窥膜", keywords: ["防窥膜"] },
+      { id: "phone-strap", name: "手机挂绳", keywords: ["手机挂绳", "手机挂件"] },
     ],
   },
   {
