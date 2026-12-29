@@ -96,3 +96,14 @@
   `--title` 重试，或直接让用户给商品名。
 - 长的修饰词标题可能让 `supersearch` 返回 `code=0 msg=数据已获取完毕或获取数据失败!`；
   skill 会把它当「无结果」处理，并用简化关键词（品牌+品类+规格）回退重搜。
+
+## 拼多多搜索回退（2026-12-30）
+
+- 实测 `/unify_pdd_goods_search` 返回 `{"code":0,"msg":"当前账号未开启官方授权","data":[]}`。
+  原 `HaodankuBase.unwrap` 把 `code===0` 当作空结果，所以不会报错，拼多多商品会静默消失。
+- `scripts/lib/loyalty.mjs` 的运行时包装在拼多多主搜索返回空时，改调旧接口
+  `GET /pdd_goods_search?keyword=...&limit=50&sort=2`，并用原适配器的 `toProduct` 映射。
+  拼多多转链 `/unify_pdditems_link` 仍正常可用。
+- 旧接口对 86 个榜单关键词中的 82 个有结果；`电视机`、`洗烘一体机`、`白酒` 无结果，
+  所以「电视」「洗烘一体机」「白酒」这 3 个二级品类暂时只有淘宝商品。恢复官方
+  `/unify_pdd_goods_search` 授权后会自动优先走主接口。

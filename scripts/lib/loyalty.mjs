@@ -32,6 +32,34 @@ export async function loadLoyaltyModules() {
 }
 
 /**
+ * Fallback PDD search endpoint.
+ *
+ * The newer /unify_pdd_goods_search endpoint can return code=0 with
+ * "当前账号未开启官方授权"; the original vendored adapter treats code=0 as an
+ * empty result, so PDD silently disappears. The older /pdd_goods_search path
+ * still returns rows for most keywords, so try it only when the primary
+ * search is empty. Conversion still uses /unify_pdditems_link as before.
+ */
+async function searchPddFallback(adapter, secret, req = {}) {
+  const base = String(secret.baseUrl || "https://v3.api.haodanku.com").replace(/\/+$/, "");
+  const url = new URL(`${base}/pdd_goods_search`);
+  url.searchParams.set("apikey", secret.apiKey || "");
+  url.searchParams.set("keyword", String(req.keyWords || req.keyword || ""));
+  url.searchParams.set("limit", String(Math.min(50, Math.max(1, Number(req.pageSize) || 20))));
+  url.searchParams.set("sort", "2");
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const json = await res.json();
+  if (json.code !== 200 && json.code !== 1) {
+    throw new Error(`好单库 /pdd_goods_search: [${json.code}] ${json.msg || "未知错误"}`);
+  }
+  const data = json.data;
+  const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data?.list) ? data.list : []));
+  return list
+    .map((raw) => adapter.toProduct(raw))
+    .filter((p) => p && p.externalId && p.priceYuan > 0);
+}
+
+/**
  * Build the original backend's configured Haodanku registry from the signed owner state.
  * mock=true uses the original MockAdapter (only for selftest, never for real answers).
  */
@@ -49,6 +77,29 @@ export async function createLoyaltyRuntime(ownerState, { mock = false } = {}) {
     SOLANA_ENABLED: "false",
   });
   const registry = await mods.buildRegistry(config);
+  const pdd = registry.get("pdd");
+  if (!mock && pdd && typeof pdd.toProduct === "function") {
+    const primarySearch = pdd.search.bind(pdd);
+    pdd.search = async (req = {}) => {
+      let primary = [];
+      let primaryError = null;
+      try {
+        primary = await primarySearch(req);
+      } catch (err) {
+        primaryError = err;
+      }
+      if (Array.isArray(primary) && primary.length > 0) return primary;
+      try {
+        const fallback = await searchPddFallback(pdd, secret, req);
+        if (fallback.length > 0) return fallback;
+      } catch (fallbackError) {
+        if (primaryError) throw primaryError;
+        throw fallbackError;
+      }
+      if (primaryError) throw primaryError;
+      return [];
+    };
+  }
   return { ...mods, config, registry, mock };
 }
 
