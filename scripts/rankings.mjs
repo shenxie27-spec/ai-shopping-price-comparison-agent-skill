@@ -210,6 +210,42 @@ function displaySales(n) {
   return String(x);
 }
 
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function countPlatforms(groups) {
+  const counts = { taobao: 0, pdd: 0 };
+  for (const group of groups) {
+    for (const sub of group.subcategories) {
+      for (const item of sub.items) counts[item.platform] = (counts[item.platform] || 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * Publish guard: never overwrite the last good rankings when a platform
+ * silently disappears, a subcategory is short, or too many upstream calls fail.
+ */
+function validateRankings(doc, platformCounts) {
+  const issues = [];
+  const expected = ALL_SUBS.length * 5;
+  if (doc.totalItems !== expected) issues.push(`商品数 ${doc.totalItems} != 预期 ${expected}`);
+  for (const group of doc.groups) {
+    for (const sub of group.subcategories) {
+      if (sub.items.length !== 5) issues.push(`${group.name}/${sub.name} 只有 ${sub.items.length} 件`);
+    }
+  }
+  if ((platformCounts.pdd || 0) < 30) issues.push(`拼多多仅 ${platformCounts.pdd || 0} 件，疑似渠道静默失败`);
+  if ((platformCounts.taobao || 0) < 50) issues.push(`淘宝仅 ${platformCounts.taobao || 0} 件，疑似渠道异常`);
+  if (doc.warnings.length > 20) issues.push(`上游告警 ${doc.warnings.length} 条，超过阈值`);
+  return { ok: issues.length === 0, issues };
+}
+
 /** Shared keyword cache so overlapping subcategories don't re-query upstream. */
 function createSearchCache(runtime, warnings) {
   const cache = new Map();
@@ -321,8 +357,19 @@ export async function generateRankings({ write = true, now = new Date(), searchC
       }
     }
     const filtered = pool.filter((x) => matchesSub(x, sub));
-    const chosen = pickTop(filtered.length >= 5 ? filtered : pool, 5);
-    subResults.push({ sub, chosen, poolSize: filtered.length });
+    const base = filtered.length >= 5 ? filtered : pool;
+    const deduped = [...new Map(base.map((x) => [`${x.platform}:${x.goodsId}`, x])).values()];
+    const medianPrice = round(median(deduped.map((x) => x.price)));
+    const chosen = pickTop(deduped, 5).map((item) => ({
+      ...item,
+      belowMedianPct: medianPrice > 0 ? round((1 - item.price / medianPrice) * 100, 0) : 0,
+    }));
+    subResults.push({
+      sub,
+      chosen,
+      poolSize: filtered.length,
+      stats: { sampleCount: deduped.length, medianPrice },
+    });
   }
 
   const uniqueItems = new Map();
@@ -341,13 +388,14 @@ export async function generateRankings({ write = true, now = new Date(), searchC
     updatedAt: now.toISOString(),
     subcategories: subResults
       .filter((r) => r.sub.groupId === g.id)
-      .map(({ sub, chosen, poolSize }) => ({
+      .map(({ sub, chosen, poolSize, stats }) => ({
         id: sub.id,
         name: sub.name,
         keywords: sub.keywords,
         ...(sub.description ? { description: sub.description } : {}),
         updatedAt: now.toISOString(),
         poolSize,
+        stats,
         itemCount: chosen.length,
         items: chosen.map((item) => ({
           ...item,
@@ -358,22 +406,29 @@ export async function generateRankings({ write = true, now = new Date(), searchC
   }));
 
   const totalItems = groups.reduce((s, g) => s + g.subcategories.reduce((a, c) => a + c.items.length, 0), 0);
+  const platformCounts = countPlatforms(groups);
   const doc = {
-    version: 2,
+    version: 3,
     generatedAt: now.toISOString(),
     schedule: "every 30 minutes (cron on the server)",
-    rankingRule: "综合淘宝/天猫与拼多多的券后价和销量（对数归一化，价格 45%、销量 55%，单平台最多 3 件）",
+    rankingRule: "综合淘宝/天猫与拼多多的券后价和销量（对数归一化，价格 45%、销量 55%，单平台最多 3 件）；belowMedianPct 为相对本次同类候选池中位价的低幅",
     groupCount: groups.length,
     subcategoryCount: ALL_SUBS.length,
     totalItems,
+    platformCounts,
     warnings: warnings.slice(0, 60),
     groups,
   };
+  const validation = validateRankings(doc, platformCounts);
+  doc.validation = { ok: validation.ok, issues: validation.issues };
+  if (write && !validation.ok) {
+    throw new Error(`榜单校验失败，未覆盖旧文件：${validation.issues.join("；")}`);
+  }
   if (write) {
     const tmp = `${OUTPUT_FILE}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(doc), "utf8");
     fs.renameSync(tmp, OUTPUT_FILE);
-    console.log(`[rankings] wrote ${OUTPUT_FILE} (${fs.statSync(OUTPUT_FILE).size} bytes), warnings=${warnings.length}, totalItems=${totalItems}`);
+    console.log(`[rankings] wrote ${OUTPUT_FILE} (${fs.statSync(OUTPUT_FILE).size} bytes), warnings=${warnings.length}, totalItems=${totalItems}, platforms=${JSON.stringify(platformCounts)}`);
   }
   return doc;
 }

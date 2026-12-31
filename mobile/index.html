@@ -23,14 +23,13 @@
       </header>
 
       <main>
-        <section class="hero" aria-labelledby="heroTitle">
-          <p class="eyebrow">淘宝 / 天猫 · 拼多多</p>
-          <h1 id="heroTitle">说一句话，<br /><span class="grad">AI 帮你找低价。</span></h1>
-          <p class="hero-sub">不用装插件、不用输账号密码。找到后点按钮，直接进手机里的 App 下单。</p>
+        <section class="hero hero-compact" aria-labelledby="heroTitle">
+          <h1 id="heroTitle">AI 帮你找低价</h1>
+          <p class="hero-sub">淘宝 / 天猫 · 拼多多 · 不用登录，点结果直接进 App 下单</p>
         </section>
 
         <div class="mode-tabs" role="tablist" aria-label="使用方式">
-          <button class="mode-tab is-active" id="tabRank" type="button" role="tab" aria-selected="true" aria-controls="rankPanel">今日榜单</button>
+          <button class="mode-tab is-active" id="tabRank" type="button" role="tab" aria-selected="true" aria-controls="rankPanel">实时热榜</button>
           <button class="mode-tab" id="tabSearch" type="button" role="tab" aria-selected="false" aria-controls="searchPanel">搜商品</button>
           <button class="mode-tab" id="tabSame" type="button" role="tab" aria-selected="false" aria-controls="samePanel">同款比价</button>
         </div>
@@ -44,10 +43,10 @@
         <section id="rankPanel" role="tabpanel" aria-labelledby="tabRank">
           <div class="rank-intro" id="rankIntro">
             <div class="rank-intro-top">
-              <strong>不想挑？直接看榜单</strong>
+              <strong>实时热榜 · 每 30 分钟更新</strong>
               <span id="rankMeta">正在加载榜单…</span>
             </div>
-            <p>选一级分类 → 选细分品类，每个品类 5 件精选，综合淘宝/天猫与拼多多的价格与销量。榜单每 30 分钟自动更新，本页也会每半小时自动刷新。</p>
+            <p>选一级分类 → 选细分品类，每个品类 5 件；综合券后价与销量排序，选不出来就直接点。</p>
           </div>
           <div class="rank-groups" id="rankGroups" aria-label="一级分类"></div>
           <div class="rank-subs" id="rankSubs" aria-label="二级分类"></div>
@@ -89,6 +88,7 @@
             <strong id="loadingText">正在全网比价…</strong>
             <p id="loadingHint">正在搜索淘宝/天猫、拼多多，通常需要几秒到半分钟。</p>
           </div>
+          <button id="cancelSearch" class="text-btn loading-cancel" type="button">取消</button>
         </section>
 
         <section id="errorBox" class="error-card" role="alert" hidden>
@@ -104,7 +104,7 @@
 
       <footer class="footer">
         <span>淘宝 / 天猫 · 拼多多</span>
-        <a href="https://github.com/shenxie27-spec/ai-shopping-price-comparison-agent-skill" target="_blank" rel="noopener noreferrer">Agent Skill 仓库</a>
+        <span>榜单数据每 30 分钟更新</span>
       </footer>
     </div>
 

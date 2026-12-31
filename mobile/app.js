@@ -20,7 +20,10 @@
   const PLATFORM_SHORT = { taobao: "淘宝 / 天猫", pdd: "拼多多" };
   const PLATFORM_ACTION = { taobao: "去淘宝下单", pdd: "去拼多多下单" };
 
-  const state = { mode: "rank", loading: false, seq: 0, candidates: [], rankings: null, rankGroup: null, rankSub: null };
+  const state = {
+    mode: "rank", loading: false, seq: 0, activeAbort: null, candidates: [],
+    rankings: null, rankGroup: null, rankSub: null, filterPlatform: "", filterBudget: 0,
+  };
 
   const $ = (id) => document.getElementById(id);
   const queryEl = $("query");
@@ -40,6 +43,7 @@
   const loadingEl = $("loading");
   const loadingText = $("loadingText");
   const loadingHint = $("loadingHint");
+  const cancelSearchBtn = $("cancelSearch");
   const errorBox = $("errorBox");
   const errorTitle = $("errorTitle");
   const errorText = $("errorText");
@@ -173,10 +177,15 @@
 
   function rankCardHtml(item, index) {
     const cls = platformClass(item.platform);
-    const label = PLATFORM_ACTION[item.platform] || "去平台下单";
     const shop = item.shop || item.brand || "";
+    const image = safeUrl(item.imageUrl || "");
+    const below = Number(item.belowMedianPct);
+    const medianBadge = Number.isFinite(below) && below > 0 ? `<span class="rank-score">较同类均价低 ${esc(Math.round(below))}%</span>` : "";
     return `<article class="rank-item ${index === 0 ? "is-top" : ""}">
-      <div class="rank-num">${index + 1}</div>
+      <div class="rank-media">
+        ${image ? `<img src="${esc(image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />` : ""}
+        <span class="rank-num">${index + 1}</span>
+      </div>
       <div class="rank-body">
         <div class="rank-topline">
           <span class="platform-badge ${cls}">${esc(PLATFORM_SHORT[item.platform] || item.platform)}</span>
@@ -187,7 +196,7 @@
           <span class="rank-price"><small>¥</small>${esc(money(item.price))}</span>
           ${Number(item.coupon) > 0 ? `<span class="coupon-tag">券 ¥${esc(money(item.coupon))}</span>` : ""}
           <span class="rank-sales">月销 ${esc(item.salesLabel || sales(item.sales))}</span>
-          ${item.valueScore != null ? `<span class="rank-score">性价比 ${esc(item.valueScore)}</span>` : ""}
+          ${medianBadge}
         </div>
         ${shop ? `<div class="rank-shop">${esc(shop)}${item.spec ? ` · ${esc(item.spec)}` : ""}</div>` : ""}
         ${buyActionsHtml(item.buyUrl, item.platform)}
@@ -240,8 +249,9 @@
       b.classList.toggle("is-active", b.getAttribute("data-rank-sub") === sub.id);
     });
     const items = Array.isArray(sub.items) ? sub.items : [];
+    const stats = sub.stats || {};
     const head = `<div class="rank-head"><h3>${esc(group.name)} · ${esc(sub.name)}</h3><span>${esc(rankTimeText(sub.updatedAt || group.updatedAt || state.rankings.generatedAt))}</span></div>
-      <p class="rank-note">每个细分品类 5 件精选，综合淘宝/天猫与拼多多的券后价和销量排序；价格、券以结算页为准。</p>`;
+      <p class="rank-note">按券后价与销量综合排序，每个细分品类 5 件；${stats.medianPrice ? `本次同类中位价 ¥${esc(money(stats.medianPrice))}，` : ""}不同规格请点进商品核对，价格、券以结算页为准。</p>`;
     rankList.innerHTML = head + (items.length
       ? items.map(rankCardHtml).join("")
       : '<div class="rank-empty">这个品类本次没有抓到商品，换个品类看看，或直接搜商品。</div>');
@@ -328,8 +338,21 @@
     });
   }
 
-  async function api(path, payload) {
+  async function api(path, payload, { signal } = {}) {
     const controller = new AbortController();
+    let cancelledByCaller = false;
+    const onCallerAbort = () => {
+      cancelledByCaller = true;
+      controller.abort();
+    };
+    if (signal) {
+      if (signal.aborted) {
+        cancelledByCaller = true;
+        controller.abort();
+      } else {
+        signal.addEventListener("abort", onCallerAbort, { once: true });
+      }
+    }
     const timeout = setTimeout(() => controller.abort(), 175000);
     let res;
     try {
@@ -344,11 +367,13 @@
       });
     } catch (err) {
       if (err && err.name === "AbortError") {
+        if (cancelledByCaller) throw new UiError("CANCELLED", "已取消搜索。", 0);
         throw new UiError("TIMEOUT", "这次搜索花的时间有点长，请稍后重试。", 0);
       }
       throw new UiError("NETWORK", "网络没连上，请检查网络后再试一次。", 0);
     } finally {
       clearTimeout(timeout);
+      if (signal) signal.removeEventListener("abort", onCallerAbort);
     }
 
     let json = null;
@@ -395,14 +420,17 @@
       return;
     }
     const seq = ++state.seq;
+    const controller = new AbortController();
+    state.activeAbort = controller;
     startLoading(kind);
     try {
       const data = await api(kind === "same" ? "/api/same" : "/api/search", {
         ...payload,
         platforms,
         limit: 5,
-      });
+      }, { signal: controller.signal });
       if (seq !== state.seq) return;
+      if (state.activeAbort === controller) state.activeAbort = null;
       stopLoading();
       if (kind === "same") renderSame(data);
       else renderSearch(data);
@@ -417,7 +445,9 @@
       }
     } catch (err) {
       if (seq !== state.seq) return;
+      if (state.activeAbort === controller) state.activeAbort = null;
       stopLoading();
+      if (err.code === "CANCELLED") return;
       const info = messageForError(err);
       showError(info.title, info.message, { titleButton: Boolean(info.titleButton) });
       if (info.titleButton) openTitleField();
@@ -467,7 +497,7 @@
             : ""
         : "";
     const why = (item.why || []).filter(Boolean).join(" · ");
-    return `<article class="pick-card ${opts.best ? "is-best" : ""}">
+    return `<article class="pick-card ${opts.best ? "is-best" : ""}" data-price="${esc(money(item.price))}" data-platform="${esc(item.platform)}">
       <div class="pick-topline">
         <span class="platform-badge ${platformClass(item.platform)}">${esc(platformName(item.platform))}</span>
         ${shopTypeText(item.shopType) ? `<span class="shop-type">${esc(shopTypeText(item.shopType))}</span>` : ""}
@@ -490,7 +520,7 @@
   }
 
   function moreItemHtml(item, index) {
-    return `<article class="more-item">
+    return `<article class="more-item" data-price="${esc(money(item.price))}" data-platform="${esc(item.platform)}">
       <div class="more-meta">
         <span class="platform-badge ${platformClass(item.platform)}">${esc(platformName(item.platform))}</span>
         ${item.shopType ? `<span>${esc(shopTypeText(item.shopType))}</span>` : ""}
@@ -508,12 +538,55 @@
     </article>`;
   }
 
+  function filterBarHtml() {
+    return `<div class="filter-bar" id="filterBar">
+      <div class="filter-row">
+        <span class="filter-label">平台</span>
+        <button class="filter-chip is-active" type="button" data-filter-platform="">全部</button>
+        <button class="filter-chip" type="button" data-filter-platform="taobao">淘宝 / 天猫</button>
+        <button class="filter-chip" type="button" data-filter-platform="pdd">拼多多</button>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">预算</span>
+        <button class="filter-chip is-active" type="button" data-filter-budget="0">不限</button>
+        <button class="filter-chip" type="button" data-filter-budget="50">≤¥50</button>
+        <button class="filter-chip" type="button" data-filter-budget="100">≤¥100</button>
+        <button class="filter-chip" type="button" data-filter-budget="300">≤¥300</button>
+        <button class="filter-chip" type="button" data-filter-budget="1000">≤¥1000</button>
+      </div>
+      <span class="filter-count" id="filterCount"></span>
+    </div>
+    <div id="filterEmpty" class="empty-card" hidden>没有符合当前筛选的商品，换个预算或平台试试。</div>`;
+  }
+
+  function applyResultFilter() {
+    if (!resultsEl) return;
+    const platform = state.filterPlatform || "";
+    const budget = Number(state.filterBudget) || 0;
+    let visible = 0;
+    let total = 0;
+    resultsEl.querySelectorAll(".pick-card, .more-item").forEach((el) => {
+      total += 1;
+      const show = (!platform || el.getAttribute("data-platform") === platform)
+        && (!budget || Number(el.getAttribute("data-price")) <= budget);
+      el.hidden = !show;
+      if (show) visible += 1;
+    });
+    const countEl = document.getElementById("filterCount");
+    if (countEl) countEl.textContent = total ? `匹配 ${visible} / ${total} 件` : "";
+    const empty = document.getElementById("filterEmpty");
+    if (empty) empty.hidden = visible > 0;
+  }
+
   function renderSearch(data) {
     state.candidates = [];
+    state.filterPlatform = "";
+    state.filterBudget = 0;
     const picks = Array.isArray(data.picks) ? data.picks : [];
     const warnings = Array.isArray(data.warnings) ? data.warnings : [];
     const summary = data.summary || "";
     let html = `<div class="result-head"><div><p class="eyebrow">搜索结果</p><h2>${picks.length ? `找到了 ${picks.length} 个平台推荐` : "这次没找到"}</h2></div></div>`;
+    if (picks.length) html += filterBarHtml();
 
     if (picks.length === 0) {
       html += `<div class="empty-card"><p>${esc(summary || "试试更短的关键词，比如只搜品类名；或者换个平台再试一次。")}</p></div>`;
@@ -537,6 +610,7 @@
       html += warningsHtml(warnings);
     }
     resultsEl.innerHTML = html;
+    applyResultFilter();
   }
 
   function renderSame(data) {
@@ -544,7 +618,10 @@
     const rows = Array.isArray(data.results) ? data.results : [];
     const counts = data.matchCounts || { same: 0, similar: 0 };
     const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+    state.filterPlatform = "";
+    state.filterBudget = 0;
     let html = `<div class="result-head"><div><p class="eyebrow">同款低价</p><h2>${rows.length ? `找到 ${rows.length} 个低价候选` : "没找到同款"}</h2></div></div>`;
+    if (rows.length) html += filterBarHtml();
     html += `<div class="same-ref"><strong>参考商品</strong>${esc(ref.title || "")}${ref.price != null ? `<br /><span>原链接参考价 ¥${esc(money(ref.price))}</span>` : ""}</div>`;
 
     if (rows.length === 0) {
@@ -558,6 +635,7 @@
     }
     html += warningsHtml(warnings);
     resultsEl.innerHTML = html;
+    applyResultFilter();
   }
 
   function openTitleField() {
@@ -689,6 +767,22 @@
     });
 
     function handleCardClick(e) {
+      const filterBtn = e.target.closest("[data-filter-platform], [data-filter-budget]");
+      if (filterBtn) {
+        if (filterBtn.hasAttribute("data-filter-platform")) {
+          state.filterPlatform = filterBtn.getAttribute("data-filter-platform") || "";
+          resultsEl.querySelectorAll("[data-filter-platform]").forEach((b) => {
+            b.classList.toggle("is-active", (b.getAttribute("data-filter-platform") || "") === state.filterPlatform);
+          });
+        } else {
+          state.filterBudget = Number(filterBtn.getAttribute("data-filter-budget")) || 0;
+          resultsEl.querySelectorAll("[data-filter-budget]").forEach((b) => {
+            b.classList.toggle("is-active", (Number(b.getAttribute("data-filter-budget")) || 0) === state.filterBudget);
+          });
+        }
+        applyResultFilter();
+        return;
+      }
       const copyBtn = e.target.closest("[data-copy]");
       if (copyBtn) {
         e.preventDefault();
@@ -707,6 +801,15 @@
     rankList.addEventListener("click", handleCardClick);
 
     errorTitleBtn.addEventListener("click", () => openTitleField());
+    cancelSearchBtn.addEventListener("click", () => {
+      if (!state.loading) return;
+      const controller = state.activeAbort;
+      state.seq += 1;
+      state.activeAbort = null;
+      if (controller) controller.abort();
+      stopLoading();
+      showToast("已取消，可以换个关键词再搜");
+    });
 
     $("helpBtn").addEventListener("click", showIntro);
     $("introStart").addEventListener("click", hideIntro);
