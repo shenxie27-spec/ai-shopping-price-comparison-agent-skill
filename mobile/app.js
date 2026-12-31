@@ -3,7 +3,6 @@
 
   const CFG = window.ECOM_REBATE_CONFIG || {};
   const API_BASE = String(CFG.apiBase || "/ecom-rebate-api").replace(/\/+$/, "");
-  const TOKEN = String(CFG.token || "");
   const PREF_KEY = "ecom_rebate_prefs_v1";
   const INTRO_KEY = "ecom_rebate_intro_seen_v1";
   const LAST_RANK_KEY = "ecom_rebate_last_rank_v1";
@@ -61,6 +60,8 @@
   let loadingTimer = null;
   let loadingStart = 0;
   let toastTimer = null;
+  let sessionToken = "";
+  let sessionFetchedAt = 0;
 
   class UiError extends Error {
     constructor(code, message, status) {
@@ -121,6 +122,23 @@
     toastTimer = setTimeout(() => {
       toastEl.hidden = true;
     }, 2600);
+  }
+
+  /** Exchange the origin handshake for a short-lived session token (token收口). */
+  async function fetchSessionToken({ force = false } = {}) {
+    const fresh = Date.now() - sessionFetchedAt < (sessionTtlMinutes() - 1) * 60_000;
+    if (sessionToken && fresh && !force) return sessionToken;
+    const res = await fetch(`${API_BASE}/session`, { cache: "no-store" });
+    if (!res.ok) throw new UiError("SESSION_FAILED", `服务暂时不可用（${res.status}），请稍后再试。`, res.status);
+    const json = await res.json();
+    if (!json.ok || !json.sessionToken) throw new UiError("SESSION_FAILED", "会话令牌获取失败，请稍后再试。", res.status);
+    sessionToken = String(json.sessionToken);
+    sessionFetchedAt = Date.now();
+    return sessionToken;
+  }
+
+  function sessionTtlMinutes() {
+    return 15;
   }
 
   function readPrefs() {
@@ -499,17 +517,27 @@
       }
     }
     const timeout = setTimeout(() => controller.abort(), 175000);
+    let retriedSession = false;
     let res;
     try {
-      res = await fetch(`${API_BASE}${path}`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}),
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      const doFetch = async (token) =>
+        fetch(`${API_BASE}${path}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(token ? { authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+      let token = await fetchSessionToken();
+      res = await doFetch(token);
+      if (res.status === 401 && !retriedSession) {
+        // Session may have expired mid-use; mint a new one once and retry.
+        retriedSession = true;
+        token = await fetchSessionToken({ force: true });
+        res = await doFetch(token);
+      }
     } catch (err) {
       if (err && err.name === "AbortError") {
         if (cancelledByCaller) throw new UiError("CANCELLED", "已取消搜索。", 0);

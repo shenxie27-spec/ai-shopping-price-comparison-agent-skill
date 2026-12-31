@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import http from "node:http";
+import crypto from "node:crypto";
 import { readJson, runtimeDir, runtimePaths, SERVICE_NAME, SkillError, VERSION, writeJsonAtomic } from "./lib/common.mjs";
 import { loadOwnerState } from "./lib/lock.mjs";
 import { createService } from "./lib/service.mjs";
@@ -32,6 +33,8 @@ try {
 }
 const service = createService(ownerState, backend);
 const accessToken = process.env.DSH_ECOM_REBATE_TOKEN || "";
+const sessionSecret = process.env.DSH_ECOM_REBATE_SESSION_SECRET || accessToken;
+const sessionTtlMinutes = Number(process.env.DSH_ECOM_REBATE_SESSION_TTL_MINUTES || 15);
 const host = process.env.DSH_ECOM_REBATE_HOST || "127.0.0.1";
 const port = Number(process.env.DSH_ECOM_REBATE_PORT || 8793);
 // Optional simple protection for a publicly shared token (0 = disabled for local owner use).
@@ -56,6 +59,26 @@ function checkRateLimit(req) {
     for (const [key, value] of rateBuckets) if (now >= value.reset) rateBuckets.delete(key);
   }
   return null;
+}
+
+/** HMAC-SHA256 session tokens so the public mobile page never ships the long-term token. */
+function createSessionToken(ip) {
+  const expiresAt = Date.now() + sessionTtlMinutes * 60_000;
+  const payload = `${expiresAt}.${ip}`;
+  const signature = crypto.createHmac("sha256", sessionSecret).update(payload).digest("hex");
+  return { token: `${expiresAt}.${signature}`, expiresAt };
+}
+
+function verifySessionToken(token, ip) {
+  const [expiresAt, signature] = String(token || "").split(".");
+  const expires = Number(expiresAt);
+  if (!Number.isFinite(expires) || Date.now() > expires) return false;
+  const expected = crypto.createHmac("sha256", sessionSecret).update(`${expiresAt}.${ip}`).digest("hex");
+  try {
+    return crypto.timingSafeEqual(Buffer.from(signature, "utf8"), Buffer.from(expected, "utf8"));
+  } catch {
+    return false;
+  }
 }
 
 const ROUTES = {
@@ -153,6 +176,10 @@ function health() {
 }
 
 let lastHealth = null;
+function clientIp(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || req.socket.remoteAddress || "unknown";
+}
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
@@ -161,9 +188,27 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, lastHealth);
       return;
     }
+    // Session bootstrap: the mobile page exchanges an origin-only handshake for a
+    // short-lived HMAC session token, so the long-term access token is never
+    // shipped in front-end code.
+    if (req.method === "GET" && url.pathname === "/session") {
+      const retryAfter = checkRateLimit(req);
+      if (retryAfter !== null) {
+        res.setHeader("retry-after", String(retryAfter));
+        sendJson(res, 429, { ok: false, error: { code: "RATE_LIMITED", message: `请求过于频繁，请 ${retryAfter} 秒后再试` } });
+        return;
+      }
+      const session = createSessionToken(clientIp(req));
+      sendJson(res, 200, { ok: true, sessionToken: session.token, expiresAt: new Date(session.expiresAt).toISOString(), ttlMinutes: sessionTtlMinutes });
+      return;
+    }
     if (accessToken) {
       const header = req.headers.authorization || "";
-      if (header !== `Bearer ${accessToken}`) {
+      if (header === `Bearer ${accessToken}`) {
+        // Long-term token (CLI / trusted clients).
+      } else if (header.startsWith("Bearer ") && verifySessionToken(header.slice("Bearer ".length), clientIp(req))) {
+        // Short-lived session token minted by GET /session for the mobile page.
+      } else {
         sendJson(res, 401, { ok: false, error: { code: "UNAUTHORIZED", message: "缺少或错误的访问令牌" } });
         return;
       }

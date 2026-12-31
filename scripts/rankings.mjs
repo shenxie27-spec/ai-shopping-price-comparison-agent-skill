@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Category leaderboard generator for the mobile-first shopping page.
  *
  * Structure: 8 first-level categories (no products shown) -> second-level
@@ -17,6 +17,8 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.dirname(SCRIPT_DIR);
 const PUBLIC_DIR = path.join(SKILL_DIR, "mobile");
 const OUTPUT_FILE = path.join(PUBLIC_DIR, "rankings.json");
+const HISTORY_DIR = path.join(PUBLIC_DIR, "history");
+const HISTORY_KEEP = 48;
 
 /**
  * Top-level groups (一级分类) -> subcategories (二级分类, each shows 5 items).
@@ -324,6 +326,41 @@ function validateRankings(doc, platformCounts) {
   return { ok: issues.length === 0, issues };
 }
 
+/**
+ * 失败告警钩子。默认写本地告警文件（history/alerts.jsonl）；
+ * 配置以下任一环境变量后还会推送：
+ *   DSH_ECOM_REBATE_ALERT_WEBHOOK  通用 webhook，POST JSON {text}
+ *   DSH_ECOM_REBATE_ALERT_BARK     Bark URL 前缀（https://api.day.app/<key>）
+ */
+async function sendAlert(title, detail) {
+  const line = `${new Date().toISOString()} ${title} ${detail}`;
+  try {
+    fs.mkdirSync(HISTORY_DIR, { recursive: true });
+    fs.appendFileSync(path.join(HISTORY_DIR, "alerts.jsonl"), line + "\n", "utf8");
+  } catch {
+    // local alert log is best-effort
+  }
+  const webhook = process.env.DSH_ECOM_REBATE_ALERT_WEBHOOK || "";
+  const bark = process.env.DSH_ECOM_REBATE_ALERT_BARK || "";
+  const text = `${title}\n${detail}`.slice(0, 1800);
+  try {
+    if (webhook) {
+      await fetch(webhook, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } else if (bark) {
+      await fetch(`${bark.replace(/\/+$/, "")}/${encodeURIComponent(title)}/${encodeURIComponent(detail.slice(0, 900))}`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+    }
+  } catch (err) {
+    console.error(`[rankings] alert delivery failed: ${err?.message || err}`);
+  }
+}
+
 /** Shared keyword cache so overlapping subcategories don't re-query upstream. */
 function createSearchCache(runtime, warnings) {
   const cache = new Map();
@@ -538,9 +575,59 @@ export async function generateRankings({ write = true, now = new Date(), searchC
   const validation = validateRankings(doc, platformCounts);
   doc.validation = { ok: validation.ok, issues: validation.issues };
   if (write && !validation.ok) {
+    await sendAlert("榜单校验失败", `未覆盖旧文件：${validation.issues.join("；")}`);
     throw new Error(`榜单校验失败，未覆盖旧文件：${validation.issues.join("；")}`);
   }
   if (write) {
+    // 价格历史趋势：每个二级品类记录中位价与最低价，追加到 history/trend.jsonl。
+    try {
+      fs.mkdirSync(HISTORY_DIR, { recursive: true });
+      const snapshot = {
+        generatedAt: doc.generatedAt,
+        groups: groups.map((g) => ({
+          id: g.id,
+          name: g.name,
+          subcategories: g.subcategories.map((s) => ({
+            id: s.id,
+            name: s.name,
+            medianPrice: s.stats?.medianPrice || 0,
+            sampleCount: s.stats?.sampleCount || 0,
+            minPrice: s.items.length ? Math.min(...s.items.map((i) => i.price)) : 0,
+            itemCount: s.items.length,
+          })),
+        })),
+      };
+      fs.appendFileSync(path.join(HISTORY_DIR, "trend.jsonl"), JSON.stringify(snapshot) + "\n", "utf8");
+      // trend.jsonl 追加记录保留最近 48 份快照，避免无限增长。
+      const lines = fs.readFileSync(path.join(HISTORY_DIR, "trend.jsonl"), "utf8").split("\n").filter(Boolean);
+      if (lines.length > HISTORY_KEEP) fs.writeFileSync(path.join(HISTORY_DIR, "trend.jsonl"), lines.slice(-HISTORY_KEEP).join("\n") + "\n", "utf8");
+    } catch (err) {
+      console.error(`[rankings] history write failed: ${err?.message || err}`);
+    }
+    // 与上一份榜单对比：二级品类中位价涨跌超过 30% 时告警。
+    try {
+      const previousRaw = fs.readFileSync(OUTPUT_FILE, "utf8");
+      const previous = JSON.parse(previousRaw);
+      const prevMedian = new Map();
+      for (const g of previous.groups || []) {
+        for (const s of g.subcategories || []) prevMedian.set(s.id, s.stats?.medianPrice || 0);
+      }
+      const alerts = [];
+      for (const g of groups) {
+        for (const s of g.subcategories) {
+          const prev = prevMedian.get(s.id);
+          if (prev > 0) {
+            const change = (s.stats.medianPrice - prev) / prev;
+            if (Math.abs(change) >= 0.3) alerts.push(`${g.name}/${s.name} 中位价${change > 0 ? "上涨" : "下降"}${Math.round(Math.abs(change) * 100)}%（¥${prev} → ¥${s.stats.medianPrice}）`);
+          }
+        }
+      }
+      if (alerts.length) await sendAlert("榜单价格波动告警", alerts.join("；").slice(0, 1500));
+    } catch (err) {
+      if (!(err instanceof SyntaxError) && err?.code !== "ENOENT") {
+        console.error(`[rankings] trend compare failed: ${err?.message || err}`);
+      }
+    }
     const tmp = `${OUTPUT_FILE}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(doc), "utf8");
     fs.renameSync(tmp, OUTPUT_FILE);

@@ -83,6 +83,11 @@ DSH_ECOM_REBATE_HOME=/opt/ecom-rebate/state /usr/bin/node /opt/ecom-rebate/app/s
 单平台最多 3 件；每个二级品类带 `stats.medianPrice`（同类候选池中位价），
 商品带 `belowMedianPct`（较同类均价低多少）；只为去重后的最终入选商品转链并加盖封签，
 通过 `validation.ok` 校验（商品数、拼多多/淘宝数量、告警阈值）后原子写入 `rankings.json`。
+校验失败或二级品类中位价单次涨跌超过 30% 时会写入告警（`history/alerts.jsonl`）；
+配置 `DSH_ECOM_REBATE_ALERT_WEBHOOK`（通用 webhook，POST `{text}`）或
+`DSH_ECOM_REBATE_ALERT_BARK`（Bark URL 前缀）后还会推送。
+每次生成会把各二级品类的中位价/最低价追加到 `history/trend.jsonl`（保留最近 48 份快照），
+可用于观察价格趋势。
 同名商品会被去重，同一商品也不会再跨二级品类重复出现；对明显错类/引流价的品类设置了
 `minPrice` / `minSales`（如笔记本电脑 ≥ ¥500、至少 50 件销量），候选不足时才逐级放宽并在
 `relaxLevel` 里标注；「热水壶」排除清洁剂与零配件，「防窥膜」只保留手机屏幕类防窥膜并排除窗贴，
@@ -112,7 +117,7 @@ handle_path /ecom-rebate-app/* {
 }
 ```
 
-`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-10` 版本号；
+`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-11` 版本号；
 改完样式或脚本后请同步更新这个版本号，配合 `no-store` 响应头可避免手机缓存旧页面。
 
 ```bash
