@@ -27,10 +27,10 @@ export const GROUPS = [
   {
     id: "digital", name: "数码电子", icon: "📱",
     subs: [
-      { id: "smartphone", name: "智能手机", keywords: ["智能手机", "5G手机"], exclude: ["非智能", "功能机", "按键"] },
-      { id: "laptop", name: "笔记本电脑", keywords: ["笔记本电脑", "轻薄本"], exclude: ["螺丝刀", "拆机", "维修", "清灰", "工具", "支架", "电脑包", "贴膜", "散热", "活页本", "作业本", "错题本", "记事本", "本子", "文具"] },
+      { id: "smartphone", name: "智能手机", keywords: ["智能手机", "5G手机"], exclude: ["非智能", "功能机", "按键"], minPrice: 200 },
+      { id: "laptop", name: "笔记本电脑", keywords: ["笔记本电脑", "轻薄本"], exclude: ["螺丝刀", "拆机", "维修", "清灰", "工具", "支架", "电脑包", "贴膜", "散热", "活页本", "作业本", "错题本", "记事本", "本子", "文具"], minPrice: 500, minSales: 50 },
       { id: "bluetooth-earbuds", name: "蓝牙耳机", keywords: ["蓝牙耳机"] },
-      { id: "tablet", name: "平板电脑", keywords: ["平板电脑"] },
+      { id: "tablet", name: "平板电脑", keywords: ["平板电脑"], minPrice: 150, minSales: 20 },
       { id: "smart-watch", name: "智能手表", keywords: ["智能手表"], require: ["手表"], exclude: ["手环", "表带", "表链", "贴膜", "保护膜", "充电线", "充电器", "支架", "保护壳", "表壳", "配件"] },
       { id: "smart-band", name: "智能手环", keywords: ["智能手环"], require: ["手环"], exclude: ["表带", "腕带", "贴膜", "保护膜", "充电线", "充电器", "支架", "保护壳", "配件"] },
       { id: "ai-glasses", name: "AI眼镜", keywords: ["AI眼镜", "智能眼镜"], exclude: ["清洁", "湿巾", "擦拭", "防近视", "矫正", "老花", "偏光", "太阳镜"] },
@@ -45,7 +45,7 @@ export const GROUPS = [
       { id: "charger-cable", name: "充电器/数据线", keywords: ["充电器", "数据线"] },
       { id: "power-bank", name: "移动电源（充电宝）", keywords: ["充电宝", "移动电源"] },
       { id: "phone-holder", name: "手机支架（磁吸/车载）", keywords: ["手机支架", "车载支架"] },
-      { id: "privacy-film", name: "防窥膜", keywords: ["防窥膜"] },
+      { id: "privacy-film", name: "防窥膜", keywords: ["防窥膜", "手机防窥膜", "防窥钢化膜"], require: ["手机", "屏幕", "iPhone", "华为", "小米", "苹果", "vivo", "OPPO", "荣耀", "三星"], exclude: ["窗", "墙", "玻璃贴", "浴室", "办公室", "卫生间", "贴纸", "磨砂"] },
       { id: "phone-strap", name: "手机挂绳", keywords: ["手机挂绳", "手机挂件"] },
     ],
   },
@@ -93,13 +93,13 @@ export const GROUPS = [
   {
     id: "shoes", name: "鞋靴", icon: "👟",
     subs: [
-      { id: "casual-sneakers", name: "运动休闲鞋", keywords: ["运动休闲鞋"] },
-      { id: "running-shoes", name: "跑步鞋", keywords: ["跑步鞋"] },
-      { id: "canvas-shoes", name: "板鞋", keywords: ["板鞋"] },
-      { id: "basketball-shoes", name: "篮球鞋", keywords: ["篮球鞋"] },
-      { id: "slippers", name: "拖鞋/凉拖", keywords: ["拖鞋", "凉拖"] },
-      { id: "chunky-sneakers", name: "老爹鞋", keywords: ["老爹鞋"] },
-      { id: "boots", name: "德训鞋/马丁靴", keywords: ["德训鞋", "马丁靴"] },
+      { id: "casual-sneakers", name: "运动休闲鞋", keywords: ["运动休闲鞋"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿"] },
+      { id: "running-shoes", name: "跑步鞋", keywords: ["跑步鞋"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿"] },
+      { id: "canvas-shoes", name: "板鞋", keywords: ["板鞋"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿"] },
+      { id: "basketball-shoes", name: "篮球鞋", keywords: ["篮球鞋"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿", "篮球架", "篮球服", "篮球包"] },
+      { id: "slippers", name: "拖鞋/凉拖", keywords: ["拖鞋", "凉拖"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿", "拖鞋架", "拖鞋收纳"] },
+      { id: "chunky-sneakers", name: "老爹鞋", keywords: ["老爹鞋"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿"] },
+      { id: "boots", name: "德训鞋/马丁靴", keywords: ["德训鞋", "马丁靴"], exclude: ["童鞋", "儿童", "宝宝", "男童", "女童", "婴童", "幼儿"] },
     ],
   },
   {
@@ -213,16 +213,24 @@ function rankItems(items) {
   });
 }
 
-function matchesSub(item, sub) {
+function matchesSub(item, sub, { relax = false } = {}) {
   const text = item.title || "";
   if (sub.groupId === "women" && FEMALE_WORDS.some((w) => text.includes(w))) return false;
   if (sub.groupId === "men" && MALE_WORDS.some((w) => text.includes(w))) return false;
   if (sub.exclude?.some((w) => text.includes(w))) return false;
   if (sub.require?.length && !sub.require.some((w) => text.includes(w))) return false;
+  if (!relax) {
+    if (sub.minPrice && item.price < sub.minPrice) return false;
+    if (sub.minSales && item.sales < sub.minSales) return false;
+  }
   return true;
 }
 
-function pickTop(items, n) {
+function titleKey(x) {
+  return String(x.title).replace(/\s+/g, "").toLowerCase().slice(0, 28);
+}
+
+function pickTop(items, n, used = new Set()) {
   const ranked = rankItems(items);
   const seen = new Set();
   const seenTitle = new Set();
@@ -230,9 +238,9 @@ function pickTop(items, n) {
   const sorted = ranked
     .filter((x) => {
       const k = `${x.platform}:${x.goodsId}`;
-      if (seen.has(k)) return false;
+      if (seen.has(k) || used.has(k)) return false;
       seen.add(k);
-      const tk = `${x.platform}|${String(x.title).replace(/\s+/g, "").toLowerCase()}|${x.price}`;
+      const tk = titleKey(x);
       if (seenTitle.has(tk)) return false;
       seenTitle.add(tk);
       return true;
@@ -256,16 +264,16 @@ function pickTop(items, n) {
 }
 
 /** Rank by sales volume (used by the 销量 TOP10 leaderboards). */
-function pickTopBySales(items, n) {
+function pickTopBySales(items, n, used = new Set()) {
   const seen = new Set();
   const seenTitle = new Set();
   return [...items]
     .sort((a, b) => b.sales - a.sales || a.price - b.price)
     .filter((x) => {
       const k = `${x.platform}:${x.goodsId}`;
-      if (seen.has(k)) return false;
+      if (seen.has(k) || used.has(k)) return false;
       seen.add(k);
-      const tk = `${x.platform}|${String(x.title).replace(/\s+/g, "").toLowerCase()}|${x.price}`;
+      const tk = titleKey(x);
       if (seenTitle.has(tk)) return false;
       seenTitle.add(tk);
       return true;
@@ -419,6 +427,7 @@ export async function generateRankings({ write = true, now = new Date(), searchC
   // Build each second-level list (normally 5 items; TOP10 lists use 10 by sales),
   // then deduplicate conversion targets.
   const subResults = [];
+  const usedGoods = new Set();
   for (const sub of ALL_SUBS) {
     const pool = [];
     for (const kw of sub.keywords) {
@@ -428,11 +437,28 @@ export async function generateRankings({ write = true, now = new Date(), searchC
       }
     }
     const limit = sub.topN || 5;
-    const filtered = pool.filter((x) => matchesSub(x, sub));
+    // Strict pass first (excludes + minPrice/minSales); if not enough candidates,
+    // relax minPrice/minSales but still keep excludes/require; lastly fall back to pool.
+    let filtered = pool.filter((x) => matchesSub(x, sub));
+    let relaxLevel = "strict";
+    if (filtered.length < limit) {
+      const relaxed = pool.filter((x) => matchesSub(x, sub, { relax: true }));
+      if (relaxed.length > filtered.length) {
+        filtered = relaxed;
+        relaxLevel = "relaxed-price-sales";
+      }
+    }
     const base = filtered.length >= limit ? filtered : pool;
+    if (filtered.length < limit) relaxLevel = "pool-fallback";
     const deduped = [...new Map(base.map((x) => [`${x.platform}:${x.goodsId}`, x])).values()];
     const medianPrice = round(median(deduped.map((x) => x.price)));
-    const picked = sub.rank === "sales" ? pickTopBySales(deduped, limit) : pickTop(deduped, limit);
+    let picked = sub.rank === "sales" ? pickTopBySales(deduped, limit) : pickTop(deduped, limit, usedGoods);
+    // Make sure usedGoods doesn't leave the subcategory short: fall back to unused duplicates only if needed.
+    if (picked.length < limit) {
+      const remaining = deduped.filter((x) => !usedGoods.has(`${x.platform}:${x.goodsId}`));
+      picked = sub.rank === "sales" ? pickTopBySales(remaining, limit) : pickTop(remaining, limit);
+    }
+    for (const item of picked) usedGoods.add(`${item.platform}:${item.goodsId}`);
     const chosen = picked.map((item) => ({
       ...item,
       belowMedianPct: medianPrice > 0 ? round((1 - item.price / medianPrice) * 100, 0) : 0,
@@ -441,6 +467,7 @@ export async function generateRankings({ write = true, now = new Date(), searchC
       sub,
       chosen,
       poolSize: filtered.length,
+      relaxLevel,
       stats: { sampleCount: deduped.length, medianPrice },
     });
   }
@@ -461,7 +488,7 @@ export async function generateRankings({ write = true, now = new Date(), searchC
     updatedAt: now.toISOString(),
     subcategories: subResults
       .filter((r) => r.sub.groupId === g.id)
-      .map(({ sub, chosen, poolSize, stats }) => ({
+      .map(({ sub, chosen, poolSize, stats, relaxLevel }) => ({
         id: sub.id,
         name: sub.name,
         keywords: sub.keywords,
@@ -470,6 +497,7 @@ export async function generateRankings({ write = true, now = new Date(), searchC
         poolSize,
         topN: sub.topN || 5,
         rank: sub.rank || "value",
+        relaxLevel: relaxLevel || "strict",
         stats,
         itemCount: chosen.length,
         items: chosen.map((item) => ({
@@ -482,6 +510,14 @@ export async function generateRankings({ write = true, now = new Date(), searchC
 
   const totalItems = groups.reduce((s, g) => s + g.subcategories.reduce((a, c) => a + c.items.length, 0), 0);
   const platformCounts = countPlatforms(groups);
+  for (const g of groups) {
+    const platforms = new Set(g.subcategories.flatMap((s) => s.items.map((i) => i.platform)));
+    g.onlyTaobao = platforms.size === 1 && platforms.has("taobao");
+    for (const s of g.subcategories) {
+      const ps = new Set(s.items.map((i) => i.platform));
+      if (ps.size === 1 && ps.has("taobao")) s.onlyTaobao = true;
+    }
+  }
   const doc = {
     version: 3,
     generatedAt: now.toISOString(),
@@ -494,6 +530,11 @@ export async function generateRankings({ write = true, now = new Date(), searchC
     warnings: warnings.slice(0, 60),
     groups,
   };
+  doc.groupFiles = Object.fromEntries(
+    groups.map((g) => {
+      return [g.id, `rankings-${g.id}.json`];
+    }),
+  );
   const validation = validateRankings(doc, platformCounts);
   doc.validation = { ok: validation.ok, issues: validation.issues };
   if (write && !validation.ok) {
@@ -503,6 +544,39 @@ export async function generateRankings({ write = true, now = new Date(), searchC
     const tmp = `${OUTPUT_FILE}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(doc), "utf8");
     fs.renameSync(tmp, OUTPUT_FILE);
+    // Per-group shards for mobile: index (light) + one file per top-level group.
+    for (const g of groups) {
+      const shard = { version: doc.version, generatedAt: doc.generatedAt, schedule: doc.schedule, rankingRule: doc.rankingRule, group: g };
+      const shardTmp = path.join(PUBLIC_DIR, `rankings-${g.id}.json.tmp`);
+      fs.writeFileSync(shardTmp, JSON.stringify(shard), "utf8");
+      fs.renameSync(shardTmp, path.join(PUBLIC_DIR, `rankings-${g.id}.json`));
+    }
+    const index = {
+      version: doc.version,
+      generatedAt: doc.generatedAt,
+      schedule: doc.schedule,
+      rankingRule: doc.rankingRule,
+      groupCount: doc.groupCount,
+      subcategoryCount: doc.subcategoryCount,
+      totalItems: doc.totalItems,
+      platformCounts: doc.platformCounts,
+      validation: doc.validation,
+      warnings: doc.warnings,
+      groups: groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        icon: g.icon,
+        updatedAt: g.updatedAt,
+        onlyTaobao: Boolean(g.onlyTaobao),
+        file: `rankings-${g.id}.json`,
+        subcategories: g.subcategories.map((s) => ({
+          id: s.id, name: s.name, itemCount: s.itemCount, topN: s.topN, rank: s.rank, poolSize: s.poolSize, relaxLevel: s.relaxLevel,
+          onlyTaobao: Boolean(s.onlyTaobao),
+        })),
+      })),
+    };
+    fs.writeFileSync(path.join(PUBLIC_DIR, "rankings-index.json.tmp"), JSON.stringify(index), "utf8");
+    fs.renameSync(path.join(PUBLIC_DIR, "rankings-index.json.tmp"), path.join(PUBLIC_DIR, "rankings-index.json"));
     console.log(`[rankings] wrote ${OUTPUT_FILE} (${fs.statSync(OUTPUT_FILE).size} bytes), warnings=${warnings.length}, totalItems=${totalItems}, platforms=${JSON.stringify(platformCounts)}`);
   }
   return doc;

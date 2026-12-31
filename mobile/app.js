@@ -22,7 +22,8 @@
 
   const state = {
     mode: "rank", loading: false, seq: 0, activeAbort: null, candidates: [],
-    rankings: null, rankGroup: null, rankSub: null, filterPlatform: "", filterBudget: 0,
+    rankings: null, rankIndex: null, groupCache: new Map(), groupLoading: null,
+    rankGroup: null, rankSub: null, filterPlatform: "", filterBudget: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -204,10 +205,12 @@
     </article>`;
   }
 
-  function renderRankings(data) {
-    state.rankings = data;
-    const groups = Array.isArray(data.groups) ? data.groups : (Array.isArray(data.categories) ? data.categories : []);
-    rankMeta.textContent = data.generatedAt ? rankTimeText(data.generatedAt) : "每 30 分钟更新";
+  function rankBase() {
+    return location.pathname.replace(/[^/]*$/, "");
+  }
+
+  function renderRankGroups() {
+    const groups = state.rankIndex?.groups || [];
     if (!groups.length) {
       rankGroups.innerHTML = "";
       rankSubs.innerHTML = "";
@@ -216,6 +219,7 @@
     }
     if (!state.rankGroup || !groups.some((g) => g.id === state.rankGroup)) {
       state.rankGroup = groups[0].id;
+      state.rankSub = null;
     }
     rankGroups.innerHTML = groups
       .map((g) => `<button class="rank-cat ${g.id === state.rankGroup ? "is-active" : ""}" type="button" data-rank-group="${esc(g.id)}">${esc(g.icon || "")} ${esc(g.name)}</button>`)
@@ -224,12 +228,24 @@
   }
 
   function renderRankGroup() {
-    const groups = state.rankings?.groups || state.rankings?.categories || [];
-    const group = groups.find((g) => g.id === state.rankGroup) || groups[0];
-    if (!group) return;
+    const groups = state.rankIndex?.groups || [];
+    const meta = groups.find((g) => g.id === state.rankGroup) || groups[0];
+    if (!meta) return;
     rankGroups.querySelectorAll("[data-rank-group]").forEach((b) => {
-      b.classList.toggle("is-active", b.getAttribute("data-rank-group") === group.id);
+      b.classList.toggle("is-active", b.getAttribute("data-rank-group") === meta.id);
     });
+    const cached = state.groupCache.get(meta.id);
+    if (!cached) {
+      rankSubs.innerHTML = "";
+      rankList.innerHTML = '<div class="rank-empty">正在加载该分类…</div>';
+      ensureGroup(meta.id).then(() => {
+        if (state.rankGroup === meta.id) renderRankGroup();
+      }).catch(() => {
+        if (state.rankGroup === meta.id) rankList.innerHTML = '<div class="rank-empty">该分类加载失败，请稍后重试或直接搜商品。</div>';
+      });
+      return;
+    }
+    const group = cached;
     const subs = Array.isArray(group.subcategories) ? group.subcategories : [];
     if (!state.rankSub || !subs.some((s) => s.id === state.rankSub)) {
       state.rankSub = subs[0]?.id || null;
@@ -241,9 +257,9 @@
   }
 
   function renderRankSub() {
-    const groups = state.rankings?.groups || state.rankings?.categories || [];
-    const group = groups.find((g) => g.id === state.rankGroup) || groups[0];
-    const sub = (group?.subcategories || []).find((s) => s.id === state.rankSub) || group?.subcategories?.[0];
+    const group = state.groupCache.get(state.rankGroup);
+    if (!group) return;
+    const sub = (group.subcategories || []).find((s) => s.id === state.rankSub) || group?.subcategories?.[0];
     if (!sub) return;
     rankSubs.querySelectorAll("[data-rank-sub]").forEach((b) => {
       b.classList.toggle("is-active", b.getAttribute("data-rank-sub") === sub.id);
@@ -254,30 +270,66 @@
     const rule = sub.rank === "sales"
       ? `按销量从高到低排序，取销量前 ${count} 件；`
       : `按券后价与销量综合排序，每个细分品类 ${count} 件；`;
-    const head = `<div class="rank-head"><h3>${esc(group.name)} · ${esc(sub.name)}</h3><span>${esc(rankTimeText(sub.updatedAt || group.updatedAt || state.rankings.generatedAt))}</span></div>
-      <p class="rank-note">${rule}${stats.medianPrice ? `本次同类中位价 ¥${esc(money(stats.medianPrice))}，` : ""}不同规格请点进商品核对，价格、券以结算页为准。</p>`;
+    const taobaoNote = sub.onlyTaobao ? "本类暂无拼多多结果，当前仅展示淘宝/天猫商品。" : "";
+    const head = `<div class="rank-head"><h3>${esc(group.name)} · ${esc(sub.name)}</h3><span>${esc(rankTimeText(sub.updatedAt || group.updatedAt || state.rankings?.generatedAt))}</span></div>
+      <p class="rank-note">${rule}${stats.medianPrice ? `本次同类中位价 ¥${esc(money(stats.medianPrice))}，` : ""}不同规格请点进商品核对，价格、券以结算页为准。${taobaoNote}</p>`;
     rankList.innerHTML = head + (items.length
       ? items.map(rankCardHtml).join("")
       : '<div class="rank-empty">这个品类本次没有抓到商品，换个品类看看，或直接搜商品。</div>');
   }
 
+  async function ensureGroup(groupId) {
+    if (state.groupCache.has(groupId)) return state.groupCache.get(groupId);
+    if (state.groupLoading && state.groupLoading[groupId]) return state.groupLoading[groupId];
+    const meta = (state.rankIndex?.groups || []).find((g) => g.id === groupId);
+    if (!meta) return null;
+    state.groupLoading = state.groupLoading || {};
+    const job = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const res = await fetch(`${rankBase()}${meta.file || `rankings-${groupId}.json`}?t=${Date.now()}`, { signal: controller.signal, cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const shard = await res.json();
+        const group = shard.group || shard;
+        state.groupCache.set(groupId, group);
+        return group;
+      } finally {
+        clearTimeout(timer);
+        if (state.groupLoading) delete state.groupLoading[groupId];
+      }
+    })();
+    state.groupLoading[groupId] = job;
+    return job;
+  }
+
   async function loadRankings({ force = false, silent = false } = {}) {
-    if (state.rankings && !force) return;
+    if (state.rankIndex && !force) return;
     if (!silent) rankMeta.textContent = "正在加载榜单…";
-    const base = location.pathname.replace(/[^/]*$/, "");
-    const url = `${base}rankings.json?t=${Date.now()}`;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
-      const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      // 先用索引判断版本是否变化；未变化时直接复用缓存，不重复下载分片。
+      const res = await fetch(`${rankBase()}rankings-index.json?t=${Date.now()}`, { signal: controller.signal, cache: "no-store" });
       clearTimeout(timer);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      renderRankings(data);
+      const index = await res.json();
+      state.rankIndex = index;
+      state.rankings = index;
+      rankMeta.textContent = index.generatedAt ? rankTimeText(index.generatedAt) : "每 30 分钟更新";
+      // Only reload the visible group when a new generation has been published.
+      if (state.lastRenderedAt && index.generatedAt !== state.lastRenderedAt) {
+        state.groupCache.clear();
+        state.groupLoading = null;
+        renderRankGroups();
+        if (state.mode === "rank") showToast("榜单已更新");
+      } else if (!state.lastRenderedAt) {
+        renderRankGroups();
+      }
+      state.lastRenderedAt = index.generatedAt;
       state.rankingsLoadedAt = Date.now();
-      if (silent) showToast("榜单已更新");
     } catch {
-      if (!state.rankings) {
+      if (!state.rankIndex) {
         rankMeta.textContent = "榜单暂未就绪";
         rankList.innerHTML = '<div class="rank-empty">榜单暂时没加载出来，可以切到「搜商品」直接找，或稍后再打开。</div>';
       }
@@ -847,6 +899,20 @@
       sameRefEl.value = same;
       setMode("same", { silent: true });
       runSearch("same", { ref: same });
+    } else if (params.get("group")) {
+      // ?group=digital — open a specific top-level category directly.
+      const wanted = params.get("group");
+      const tryOpen = () => {
+        if (state.rankIndex?.groups?.some((g) => g.id === wanted)) {
+          hideIntro();
+          state.rankGroup = wanted;
+          state.rankSub = params.get("sub") || null;
+          renderRankGroups();
+        } else if (!state.rankIndex) {
+          setTimeout(tryOpen, 120);
+        }
+      };
+      tryOpen();
     }
   }
 

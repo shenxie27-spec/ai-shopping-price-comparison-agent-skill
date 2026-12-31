@@ -14,7 +14,7 @@
    床垫、衣柜、梳妆台、餐桌、餐椅、茶几、电视柜、书桌/电脑桌）。
    综合淘宝/天猫与拼多多的价格与销量，显示商品图、券后价、月销、
    购买按钮，以及相对同类中位价的「较同类均价低 X%」。服务器每 30 分钟自动重新生成榜单，显示更新时间；
-   打开着的页面每 30 分钟自动重新拉取一次 `rankings.json`（从后台切回且已超时也会刷新），
+   打开着的页面每 30 分钟自动重新拉取一次索引（从后台切回且已超时也会刷新），
    并保留当前选中的一级分类与二级品类。
 3. 想搜具体商品：切到「搜商品」，输入「抽纸」「牛奶 整箱」等，看推荐卡片与「查看更多候选」。
 4. 想找同款：切到「同款比价」，粘贴商品链接或输入商品名/型号；链接解析不到标题时，
@@ -33,7 +33,9 @@
 | `app.js` | 搜索/同款调用、加载状态、错误文案、卡片渲染、复制链接、同款标题回退 |
 | `config.js` | 网关地址 `apiBase` 与公开只读 token |
 | `manifest.json` / `icon.svg` | 添加到主屏幕的 PWA 元数据 |
-| `rankings.json` | 每 30 分钟生成的静态两级榜单（10 个一级分类 / 85 个二级品类 / 425 件商品） |
+| `rankings-index.json` | 轻量索引（约 13 KB）：一级分类、二级品类元数据、生成时间与各分类分片文件名 |
+| `rankings-<group>.json` | 每个一级分类一个分片，手机端点哪个分类才加载哪个，单文件约 43–75 KB |
+| `rankings.json` | 完整的 10 个一级分类 / 85 个二级品类 / 425 件商品榜单，保留给旧客户端与调试 |
 
 ## 调用哪些接口
 
@@ -44,7 +46,8 @@
 - `POST {apiBase}/api/link`，body `{platform, goodsId, title}`（查看更多候选取链接）
 
 带 `Authorization: Bearer <config.token>`，只渲染返回里的 `buyUrl`；没有就提示暂无链接，
-不自己拼链接。实时热榜是静态 `./rankings.json` 文件，打开页面不搜索、不消耗网关额度。
+不自己拼链接。实时热榜先加载 `rankings-index.json`，再按需加载当前一级分类的分片文件；
+打开页面不搜索、不消耗网关额度。
 搜索结果支持按平台和预算筛选，搜索等待时可点「取消」；`rankings.json` 写入前会做
 商品数 / 平台数量 / 告警阈值校验，不合格时不覆盖上一份可用榜单。
 手机网页不经过 CLI，所以不依赖 Node、本地网关、`accounts.json`、`onboarding.json`。
@@ -56,7 +59,7 @@
 ```bash
 DSH_ECOM_REBATE_HOME=/opt/ecom-rebate/state /usr/bin/node /opt/ecom-rebate/app/scripts/rankings.mjs \
   >> /var/log/ecom-rebate-rankings.log 2>&1 && \
-  cp -f /opt/ecom-rebate/app/mobile/rankings.json /var/www/ecom-rebate-app/rankings.json
+  cp -f /opt/ecom-rebate/app/mobile/rankings*.json /var/www/ecom-rebate-app/
 ```
 
 `scripts/rankings.mjs` 直接复用原 vendored 好单库适配器搜索各二级品类关键词，
@@ -64,10 +67,12 @@ DSH_ECOM_REBATE_HOME=/opt/ecom-rebate/state /usr/bin/node /opt/ecom-rebate/app/s
 单平台最多 3 件；每个二级品类带 `stats.medianPrice`（同类候选池中位价），
 商品带 `belowMedianPct`（较同类均价低多少）；只为去重后的最终入选商品转链并加盖封签，
 通过 `validation.ok` 校验（商品数、拼多多/淘宝数量、告警阈值）后原子写入 `rankings.json`。
-同名同价商品会被去重；「热水壶」品类内置排除词（除垢剂、清洁剂、柠檬酸、配件、底座等），
-不会把水壶清洁剂或零配件混入榜单。
+同名商品会被去重，同一商品也不会再跨二级品类重复出现；对明显错类/引流价的品类设置了
+`minPrice` / `minSales`（如笔记本电脑 ≥ ¥500、至少 50 件销量），候选不足时才逐级放宽并在
+`relaxLevel` 里标注；「热水壶」排除清洁剂与零配件，「防窥膜」只保留手机屏幕类防窥膜并排除窗贴，
+鞋靴排除童鞋。每个二级品类带 `onlyTaobao` 标记，手机页会提示「本类暂无拼多多结果」。
 一级分类只做导航，不展示商品。
-前端直接 `fetch('./rankings.json')`，无需额外接口，也不消耗搜索网关额度。
+手机端会按一级分类分别请求 `rankings-<id>.json`，无需额外接口，也不消耗搜索网关额度。
 文件里只包含脱敏 `owner` 信息，不含密钥。
 
 ## 部署
@@ -91,7 +96,7 @@ handle_path /ecom-rebate-app/* {
 }
 ```
 
-`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-8` 版本号；
+`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-9` 版本号；
 改完样式或脚本后请同步更新这个版本号，配合 `no-store` 响应头可避免手机缓存旧页面。
 
 ```bash
