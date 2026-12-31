@@ -89,7 +89,7 @@ handle_path /ecom-rebate-app/* {
 }
 ```
 
-`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-2` 版本号；
+`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-3` 版本号；
 改完样式或脚本后请同步更新这个版本号，配合 `no-store` 响应头可避免手机缓存旧页面。
 
 ```bash

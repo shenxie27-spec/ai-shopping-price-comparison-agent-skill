@@ -376,15 +376,13 @@ button { color: inherit; }
 .rank-cat.is-active { border-color: transparent; color: white; background: linear-gradient(135deg, #ff7b2d, #f04d00); box-shadow: 0 6px 14px rgba(255, 86, 10, 0.2); }
 
 .rank-groups {
-  display: flex;
-  gap: 8px;
-  margin: 12px -18px 2px;
-  padding: 4px 18px 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0 2px;
+  padding: 0;
 }
-.rank-groups::-webkit-scrollbar { display: none; }
+.rank-groups .rank-cat { width: 100%; justify-content: center; padding: 5px 4px; gap: 3px; font-size: 12.5px; }
 
 .rank-subs {
   display: flex;
