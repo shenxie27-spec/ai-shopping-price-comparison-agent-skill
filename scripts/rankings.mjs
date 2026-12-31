@@ -31,7 +31,8 @@ export const GROUPS = [
       { id: "laptop", name: "笔记本电脑", keywords: ["笔记本电脑", "轻薄本"], exclude: ["螺丝刀", "拆机", "维修", "清灰", "工具", "支架", "电脑包", "贴膜", "散热", "活页本", "作业本", "错题本", "记事本", "本子", "文具"] },
       { id: "bluetooth-earbuds", name: "蓝牙耳机", keywords: ["蓝牙耳机"] },
       { id: "tablet", name: "平板电脑", keywords: ["平板电脑"] },
-      { id: "smart-watch", name: "智能手表/手环", keywords: ["智能手表", "智能手环"] },
+      { id: "smart-watch", name: "智能手表", keywords: ["智能手表"], require: ["手表"], exclude: ["手环", "表带", "表链", "贴膜", "保护膜", "充电线", "充电器", "支架", "保护壳", "表壳", "配件"] },
+      { id: "smart-band", name: "智能手环", keywords: ["智能手环"], require: ["手环"], exclude: ["表带", "腕带", "贴膜", "保护膜", "充电线", "充电器", "支架", "保护壳", "配件"] },
       { id: "ai-glasses", name: "AI眼镜", keywords: ["AI眼镜", "智能眼镜"], exclude: ["清洁", "湿巾", "擦拭", "防近视", "矫正", "老花", "偏光", "太阳镜"] },
       { id: "action-camera", name: "运动相机", keywords: ["运动相机"], exclude: ["内存卡", "SD卡", "存储卡", "租赁", "租", "电池", "充电器", "保护壳", "数据线", "支架"] },
     ],
@@ -58,7 +59,8 @@ export const GROUPS = [
       { id: "fridge", name: "冰箱", keywords: ["冰箱", "电冰箱", "双门冰箱"], exclude: ["清洁剂", "除菌", "保鲜袋", "保鲜膜", "冰箱贴", "除味", "除臭", "活性炭", "收纳", "整理盒", "冰箱罩", "冰箱垫"] },
       { id: "washer", name: "洗衣机", keywords: ["洗衣机", "全自动洗衣机", "滚筒洗衣机"], exclude: ["吸色片", "吸色纸", "清洁剂", "清洗剂", "除垢", "除菌", "防串色", "洗衣片", "洗衣袋", "洗衣机罩", "洗衣机底座", "洗衣机支架", "洗衣杯"] },
       { id: "tv", name: "电视", keywords: ["电视机"] },
-      { id: "floor-cleaner", name: "扫地机器人/洗地机", keywords: ["扫地机器人", "洗地机"] },
+      { id: "floor-robot", name: "扫地机器人", keywords: ["扫地机器人"], require: ["扫地机器人"], exclude: ["拖布", "滚刷", "滤网", "滤芯", "清洁液", "清洗液", "耗材", "尘袋", "边刷", "电池", "充电座", "配件"] },
+      { id: "floor-washer", name: "洗地机", keywords: ["洗地机"], require: ["洗地机"], exclude: ["清洁液", "清洗液", "清洁剂", "滚刷", "滤网", "滤芯", "耗材", "吸头", "拖布", "电池", "充电座", "配件"] },
       { id: "washer-dryer", name: "洗烘一体机", keywords: ["洗烘一体机"] },
       { id: "air-purifier", name: "空气净化器", keywords: ["空气净化器"] },
     ],
@@ -185,6 +187,7 @@ function matchesSub(item, sub) {
   if (sub.groupId === "women" && FEMALE_WORDS.some((w) => text.includes(w))) return false;
   if (sub.groupId === "men" && MALE_WORDS.some((w) => text.includes(w))) return false;
   if (sub.exclude?.some((w) => text.includes(w))) return false;
+  if (sub.require?.length && !sub.require.some((w) => text.includes(w))) return false;
   return true;
 }
 
