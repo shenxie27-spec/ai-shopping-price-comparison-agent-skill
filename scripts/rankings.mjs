@@ -1,7 +1,7 @@
 /**
  * Category leaderboard generator for the mobile-first shopping page.
  *
- * Structure: 7 first-level categories (no products shown) -> second-level
+ * Structure: 8 first-level categories (no products shown) -> second-level
  * subcategories -> 5 products each, ranked across Taobao/Tmall and PDD by
  * price (45%) + sales volume (55%). Only final picks are converted to sealed
  * buy URLs. Schedule: every 30 minutes (cron on the server).
@@ -25,6 +25,18 @@ const OUTPUT_FILE = path.join(PUBLIC_DIR, "rankings.json");
  */
 export const GROUPS = [
   {
+    id: "digital", name: "数码电子", icon: "📱",
+    subs: [
+      { id: "smartphone", name: "智能手机", keywords: ["智能手机"] },
+      { id: "laptop", name: "笔记本电脑", keywords: ["笔记本电脑"] },
+      { id: "bluetooth-earbuds", name: "蓝牙耳机", keywords: ["蓝牙耳机"] },
+      { id: "tablet", name: "平板电脑", keywords: ["平板电脑"] },
+      { id: "smart-watch", name: "智能手表/手环", keywords: ["智能手表", "智能手环"] },
+      { id: "ai-glasses", name: "AI眼镜", keywords: ["AI眼镜", "智能眼镜"] },
+      { id: "action-camera", name: "运动相机", keywords: ["运动相机"] },
+    ],
+  },
+  {
     id: "phone-accessories", name: "手机配件", icon: "🔌",
     subs: [
       { id: "phone-case", name: "手机壳", keywords: ["手机壳"] },
@@ -42,6 +54,9 @@ export const GROUPS = [
       { id: "rice-cooker", name: "电饭煲", keywords: ["电饭煲"] },
       { id: "hair-dryer", name: "吹风机", keywords: ["吹风机"] },
       { id: "electric-kettle", name: "热水壶", keywords: ["电热水壶", "烧水壶"], exclude: ["除垢剂", "除水垢", "清洁剂", "去水垢", "水垢", "清洗剂", "清洁片", "泡腾片", "柠檬酸", "除垢", "配件", "底座", "耦合器", "开关"] },
+      { id: "air-conditioner", name: "空调", keywords: ["空调"] },
+      { id: "fridge", name: "冰箱", keywords: ["冰箱"] },
+      { id: "washer", name: "洗衣机", keywords: ["洗衣机"] },
       { id: "tv", name: "电视", keywords: ["电视机"] },
       { id: "floor-cleaner", name: "扫地机器人/洗地机", keywords: ["扫地机器人", "洗地机"] },
       { id: "washer-dryer", name: "洗烘一体机", keywords: ["洗烘一体机"] },
@@ -104,8 +119,10 @@ export const GROUPS = [
       { id: "baijiu", name: "白酒", keywords: ["白酒"] },
       { id: "beer", name: "啤酒（含精酿）", keywords: ["啤酒", "精酿啤酒"] },
       { id: "cocktail", name: "预调鸡尾酒", keywords: ["预调鸡尾酒", "鸡尾酒"] },
+      { id: "fruit-wine", name: "果酒/低度酒", keywords: ["果酒", "低度酒"] },
       { id: "grape-wine", name: "葡萄酒", keywords: ["葡萄酒", "红酒"] },
       { id: "whisky", name: "洋酒/威士忌", keywords: ["威士忌", "洋酒"] },
+      { id: "rice-wine", name: "黄酒/米酒", keywords: ["黄酒", "米酒"] },
       { id: "gift-wine", name: "年份/礼盒酒", keywords: ["酒礼盒", "白酒礼盒"] },
     ],
   },
