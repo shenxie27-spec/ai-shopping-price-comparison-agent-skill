@@ -6,6 +6,7 @@
   const TOKEN = String(CFG.token || "");
   const PREF_KEY = "ecom_rebate_prefs_v1";
   const INTRO_KEY = "ecom_rebate_intro_seen_v1";
+  const LAST_RANK_KEY = "ecom_rebate_last_rank_v1";
   const SHOP_TYPE = {
     "self-run": "自营",
     flagship: "品牌旗舰店",
@@ -40,6 +41,11 @@
   const rankSubs = $("rankSubs");
   const rankList = $("rankList");
   const rankMeta = $("rankMeta");
+  const rankSearchEl = $("rankSearch");
+  const rankSearchResults = $("rankSearchResults");
+  const offlineBanner = $("offlineBanner");
+  const offlineText = $("offlineText");
+  const offlineRetry = $("offlineRetry");
   const searchPlatforms = $("searchPlatforms");
   const loadingEl = $("loading");
   const loadingText = $("loadingText");
@@ -218,8 +224,14 @@
       return;
     }
     if (!state.rankGroup || !groups.some((g) => g.id === state.rankGroup)) {
-      state.rankGroup = groups[0].id;
-      state.rankSub = null;
+      const last = readLastRank();
+      if (last && groups.some((g) => g.id === last.groupId)) {
+        state.rankGroup = last.groupId;
+        state.rankSub = last.subId || null;
+      } else {
+        state.rankGroup = groups[0].id;
+        state.rankSub = null;
+      }
     }
     rankGroups.innerHTML = groups
       .map((g) => `<button class="rank-cat ${g.id === state.rankGroup ? "is-active" : ""}" type="button" data-rank-group="${esc(g.id)}">${esc(g.icon || "")} ${esc(g.name)}</button>`)
@@ -254,6 +266,82 @@
       .map((s) => `<button class="rank-sub ${s.id === state.rankSub ? "is-active" : ""}" type="button" data-rank-sub="${esc(s.id)}">${esc(s.name)}</button>`)
       .join("");
     renderRankSub();
+  }
+
+  function readLastRank() {
+    try {
+      const v = JSON.parse(localStorage.getItem(LAST_RANK_KEY) || "null");
+      if (v && typeof v.groupId === "string") return v;
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+
+  function saveLastRank() {
+    try {
+      if (state.rankGroup) localStorage.setItem(LAST_RANK_KEY, JSON.stringify({ groupId: state.rankGroup, subId: state.rankSub || null }));
+    } catch {
+      // ignore
+    }
+  }
+
+  function plainText(html) {
+    return String(html || "").replace(/<[^>]*>/g, "");
+  }
+
+  /** Flatten all top-level groups and subcategories from the index for category search. */
+  function categorySearchIndex() {
+    const out = [];
+    for (const g of state.rankIndex?.groups || []) {
+      out.push({ type: "group", id: g.id, name: g.name, icon: g.icon || "", groupId: g.id, subId: null, label: plainText(g.name) });
+      for (const s of g.subcategories || []) {
+        out.push({ type: "sub", id: s.id, name: s.name, icon: "", groupId: g.id, subId: s.id, label: plainText(s.name), groupName: plainText(g.name) });
+      }
+    }
+    return out;
+  }
+
+  function renderRankSearch(query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) {
+      rankSearchResults.hidden = true;
+      rankSearchResults.innerHTML = "";
+      return;
+    }
+    const terms = q.split(/\s+/).filter(Boolean);
+    const hits = categorySearchIndex().filter((c) => {
+      const hay = `${c.label} ${c.groupName || ""}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+    // Prefer exact/prefix matches on subcategory names.
+    hits.sort((a, b) => {
+      const aExact = a.label.toLowerCase() === q ? 0 : a.label.toLowerCase().startsWith(q) ? 1 : a.label.toLowerCase().includes(q) ? 2 : 3;
+      const bExact = b.label.toLowerCase() === q ? 0 : b.label.toLowerCase().startsWith(q) ? 1 : b.label.toLowerCase().includes(q) ? 2 : 3;
+      return aExact - bExact || (a.type === "sub" ? 0 : 1) - (b.type === "sub" ? 0 : 1);
+    });
+    if (!hits.length) {
+      rankSearchResults.innerHTML = `<div class="rank-search-empty">没有找到匹配的品类，去「搜商品」直接搜关键词试试。</div>`;
+      rankSearchResults.hidden = false;
+      return;
+    }
+    rankSearchResults.innerHTML = hits.slice(0, 12).map((c) => {
+      const icon = c.icon ? `<span>${esc(c.icon)}</span>` : "";
+      const group = c.type === "group" ? "一级分类" : c.groupName;
+      return `<button type="button" class="rank-search-item" data-search-group="${esc(c.groupId)}" data-search-sub="${esc(c.subId || "")}">${icon}<span class="rs-hit">${esc(c.label)}</span><span class="rs-group">${esc(group)}</span></button>`;
+    }).join("");
+    rankSearchResults.hidden = false;
+  }
+
+  function jumpToCategory(groupId, subId) {
+    if (!groupId) return;
+    state.rankGroup = groupId;
+    state.rankSub = subId || null;
+    saveLastRank();
+    renderRankGroup();
+    rankSearchEl.value = "";
+    rankSearchResults.hidden = true;
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderRankSub() {
@@ -328,6 +416,7 @@
       }
       state.lastRenderedAt = index.generatedAt;
       state.rankingsLoadedAt = Date.now();
+      if (navigator.onLine === false) setOfflineUi(true);
     } catch {
       if (!state.rankIndex) {
         rankMeta.textContent = "榜单暂未就绪";
@@ -773,6 +862,7 @@
       if (!btn) return;
       state.rankGroup = btn.getAttribute("data-rank-group");
       state.rankSub = null;
+      saveLastRank();
       renderRankGroup();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
@@ -780,8 +870,30 @@
       const btn = e.target.closest("[data-rank-sub]");
       if (!btn) return;
       state.rankSub = btn.getAttribute("data-rank-sub");
+      saveLastRank();
       renderRankSub();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    rankSearchEl.addEventListener("input", () => renderRankSearch(rankSearchEl.value));
+    rankSearchEl.addEventListener("focus", () => { if (rankSearchEl.value.trim()) renderRankSearch(rankSearchEl.value); });
+    rankSearchEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const first = rankSearchResults.querySelector(".rank-search-item");
+        if (first) jumpToCategory(first.getAttribute("data-search-group"), first.getAttribute("data-search-sub"));
+      } else if (e.key === "Escape") {
+        rankSearchEl.value = "";
+        rankSearchResults.hidden = true;
+      }
+    });
+    rankSearchResults.addEventListener("click", (e) => {
+      const btn = e.target.closest(".rank-search-item");
+      if (!btn) return;
+      jumpToCategory(btn.getAttribute("data-search-group"), btn.getAttribute("data-search-sub") || null);
+    });
+    document.addEventListener("click", (e) => {
+      if (!rankSearchResults.hidden && !e.target.closest(".rank-search")) rankSearchResults.hidden = true;
     });
 
     document.querySelectorAll(".platform-check").forEach((c) => {
@@ -907,6 +1019,7 @@
           hideIntro();
           state.rankGroup = wanted;
           state.rankSub = params.get("sub") || null;
+          saveLastRank();
           renderRankGroups();
         } else if (!state.rankIndex) {
           setTimeout(tryOpen, 120);
@@ -914,6 +1027,49 @@
       };
       tryOpen();
     }
+
+    setupOffline();
+    registerServiceWorker();
+  }
+
+  function setOfflineUi(offline) {
+    if (!offlineBanner) return;
+    const isOffline = Boolean(offline);
+    offlineBanner.hidden = !isOffline;
+    if (!isOffline) return;
+    if (state.rankIndex?.generatedAt) {
+      offlineText.textContent = `当前无网络，显示的是上次缓存的榜单（${rankTimeText(state.rankIndex.generatedAt)}）。`;
+    } else {
+      offlineText.textContent = "当前无网络，榜单可能不是最新的。";
+    }
+  }
+
+  function setupOffline() {
+    window.addEventListener("online", () => {
+      setOfflineUi(false);
+      showToast("网络已恢复，正在刷新榜单");
+      loadRankings({ force: true, silent: true }).catch(() => {});
+    });
+    window.addEventListener("offline", () => setOfflineUi(true));
+    setOfflineUi(navigator.onLine === false);
+    offlineRetry && offlineRetry.addEventListener("click", () => {
+      if (navigator.onLine !== false) {
+        setOfflineUi(false);
+        loadRankings({ force: true, silent: true }).catch(() => {});
+      } else {
+        showToast("手机仍处于离线状态，请先打开网络");
+      }
+    });
+  }
+
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {
+        // Service worker is an enhancement; the page still works without it.
+      });
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

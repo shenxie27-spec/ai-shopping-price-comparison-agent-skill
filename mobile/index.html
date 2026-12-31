@@ -9,9 +9,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>AI 找低价 · 淘宝 / 拼多多</title>
-    <link rel="manifest" href="manifest.json?v=20261231-9" />
+    <link rel="manifest" href="manifest.json?v=20261231-10" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css?v=20261231-9" />
+    <link rel="stylesheet" href="styles.css?v=20261231-10" />
   </head>
   <body>
     <div class="app-shell">
@@ -22,6 +22,10 @@
         </a>
         <button class="round-btn" id="helpBtn" type="button" aria-label="怎么用">?</button>
       </header>
+      <div id="offlineBanner" class="offline-banner" hidden>
+        <span id="offlineText">当前无网络，显示的是上次缓存的榜单。</span>
+        <button id="offlineRetry" type="button">重新联网</button>
+      </div>
 
       <main>
         <section class="hero hero-compact" aria-labelledby="heroTitle">
@@ -48,6 +52,10 @@
               <span id="rankMeta">正在加载榜单…</span>
             </div>
             <p>选一级分类 → 选细分品类；每个二级品类 5 件，软装只收沙发、床、衣柜等大件家具。</p>
+          </div>
+          <div class="rank-search">
+            <input id="rankSearch" type="search" inputmode="search" enterkeyhint="search" maxlength="40" placeholder="搜品类，例如：羽绒、黄酒、空调" aria-label="搜索品类" autocomplete="off" />
+            <div id="rankSearchResults" class="rank-search-results" hidden></div>
           </div>
           <div class="rank-groups" id="rankGroups" aria-label="一级分类"></div>
           <div class="rank-subs" id="rankSubs" aria-label="二级分类"></div>
@@ -126,7 +134,7 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-    <script src="config.js?v=20261231-9"></script>
-    <script src="app.js?v=20261231-9"></script>
+    <script src="config.js?v=20261231-10"></script>
+    <script src="app.js?v=20261231-10"></script>
   </body>
 </html>
