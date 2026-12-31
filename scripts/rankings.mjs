@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Category leaderboard generator for the mobile-first shopping page.
  *
  * Structure: 8 first-level categories (no products shown) -> second-level
@@ -140,7 +140,7 @@ export const GROUPS = [
       { id: "grape-wine", name: "葡萄酒", keywords: ["葡萄酒", "红酒"] },
       { id: "whisky", name: "洋酒/威士忌", keywords: ["威士忌", "洋酒"] },
       { id: "rice-wine", name: "黄酒/米酒", keywords: ["黄酒", "米酒", "绍兴黄酒", "孝感米酒", "糯米酒", "花雕酒"], exclude: ["料酒", "烹饪", "调味", "做菜", "去腥", "酒曲"] },
-      { id: "gift-wine", name: "年份/礼盒酒", keywords: ["酒礼盒", "白酒礼盒"] },
+      { id: "gift-wine", name: "年份/礼盒酒", keywords: ["年份酒", "白酒礼盒装", "送礼白酒礼盒", "葡萄酒礼盒装", "红酒礼盒装", "洋酒礼盒", "威士忌礼盒", "黄酒礼盒", "白酒 礼盒 52度", "过年送礼白酒", "送礼酒"], require: ["礼盒", "年份", "送礼", "礼装"], exclude: ["空盒", "空盒", "包装盒", "包装袋", "礼品袋", "手提袋", "袋子", "纸盒", "木盒", "红酒盒", "酒盒", "酒瓶", "酒杯", "酒具", "开瓶器", "醒酒器", "分酒器", "礼袋", "包装", "酒心", "酒味", "酒酿", "酒曲", "料酒", "下酒", "酒柜", "酒架", "酒杯", "酒壶", "酒坛", "坛子", "酒桶", "酒塞", "酒刀", "酒贴", "酒标", "酒嘴"] },
     ],
   },
   {
