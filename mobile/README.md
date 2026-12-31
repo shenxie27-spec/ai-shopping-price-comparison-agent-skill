@@ -83,9 +83,14 @@ cp -r /opt/ecom-rebate/app/mobile/* /var/www/ecom-rebate-app/
 handle_path /ecom-rebate-app/* {
     root * /var/www/ecom-rebate-app
     try_files {path} /index.html
+    header Cache-Control "no-store, max-age=0"
+    header Pragma "no-cache"
     file_server
 }
 ```
+
+`index.html` 里的 `styles.css` / `app.js` / `config.js` 带 `?v=20261231-1` 版本号；
+改完样式或脚本后请同步更新这个版本号，配合 `no-store` 响应头可避免手机缓存旧页面。
 
 ```bash
 caddy validate --config /etc/caddy/Caddyfile

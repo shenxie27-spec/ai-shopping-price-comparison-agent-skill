@@ -60,6 +60,8 @@ Caddy 在同一个 `api.example.com` site block 里新增：
 handle_path /ecom-rebate-app/* {
     root * /var/www/ecom-rebate-app
     try_files {path} /index.html
+    header Cache-Control "no-store, max-age=0"
+    header Pragma "no-cache"
     file_server
 }
 ```
