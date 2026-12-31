@@ -116,6 +116,16 @@ export const GROUPS = [
     ],
   },
   {
+    id: "seasoning", name: "调味料", icon: "🧂",
+    subs: [
+      {
+        id: "seasoning-top10", name: "销量 TOP10", rank: "sales", topN: 10,
+        keywords: ["酱油", "生抽", "老抽", "食醋", "陈醋", "香醋", "蚝油", "食用盐", "食盐", "白糖", "红糖", "冰糖", "料酒", "鸡精", "味精", "辣椒酱", "辣酱", "豆瓣酱", "黄豆酱", "番茄酱", "胡椒粉", "香辛料", "五香粉", "黑胡椒", "火锅底料", "食用油", "花生油", "菜籽油", "香油", "芝麻油", "沙拉酱", "蛋黄酱", "咖喱"],
+        exclude: ["酱油碟", "酱油瓶", "酱油壶", "调味瓶", "醋碟", "醋瓶", "醋壶", "蚝油瓶", "挤压瓶", "瓶嘴", "沐浴盐", "热敷", "粗盐", "盐袋", "盐灯", "糖罐", "糖果", "糖盒", "糖纸", "料酒瓶", "鸡精罐", "味精瓶", "储物罐", "调料罐", "辣椒酱瓶", "酱瓶", "番茄酱瓶", "研磨器", "研磨瓶", "胡椒罐", "底料罐", "油壶", "喷油瓶", "油污", "清洁剂", "滤油壶", "油瓶", "调味油瓶", "沙拉碗", "咖喱锅"],
+      },
+    ],
+  },
+  {
     id: "alcohol", name: "酒类", icon: "🍶",
     subs: [
       { id: "baijiu", name: "白酒", keywords: ["白酒"] },
@@ -126,6 +136,16 @@ export const GROUPS = [
       { id: "whisky", name: "洋酒/威士忌", keywords: ["威士忌", "洋酒"] },
       { id: "rice-wine", name: "黄酒/米酒", keywords: ["黄酒", "米酒", "绍兴黄酒", "孝感米酒", "糯米酒", "花雕酒"], exclude: ["料酒", "烹饪", "调味", "做菜", "去腥", "酒曲"] },
       { id: "gift-wine", name: "年份/礼盒酒", keywords: ["酒礼盒", "白酒礼盒"] },
+    ],
+  },
+  {
+    id: "soft-decoration", name: "软装", icon: "🛋️",
+    subs: [
+      {
+        id: "soft-top10", name: "销量 TOP10", rank: "sales", topN: 10,
+        keywords: ["窗帘", "窗纱", "纱帘", "抱枕", "靠垫", "沙发套", "沙发垫", "床品四件套", "床上四件套", "被子", "空调被", "枕头", "枕芯", "地毯", "地垫", "桌布", "桌旗", "装饰画", "挂画", "仿真花", "花瓶", "假花", "墙贴", "壁纸", "自粘墙纸", "毛毯", "盖毯", "沙发毯", "蚊帐", "餐垫", "杯垫", "门帘"],
+        exclude: ["窗帘杆", "窗帘轨道", "窗帘盒", "罗马杆", "挂钩", "窗帘夹", "滑轨", "窗帘扣", "绑带", "窗帘环", "被子固定器", "固定夹", "收纳袋", "压缩袋", "枕头喷雾", "清洁剂", "清洗剂", "粘毛器", "防滑贴", "双面胶", "地毯胶", "桌布夹", "桌布扣", "胶水", "基膜", "蚊帐钩", "蚊帐支架", "蚊帐杆", "门帘杆", "轨道", "支架"],
+      },
     ],
   },
 ];
@@ -224,6 +244,24 @@ function pickTop(items, n) {
   return picked;
 }
 
+/** Rank by sales volume (used by the 销量 TOP10 leaderboards). */
+function pickTopBySales(items, n) {
+  const seen = new Set();
+  const seenTitle = new Set();
+  return [...items]
+    .sort((a, b) => b.sales - a.sales || a.price - b.price)
+    .filter((x) => {
+      const k = `${x.platform}:${x.goodsId}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      const tk = `${x.platform}|${String(x.title).replace(/\s+/g, "").toLowerCase()}|${x.price}`;
+      if (seenTitle.has(tk)) return false;
+      seenTitle.add(tk);
+      return true;
+    })
+    .slice(0, n);
+}
+
 function displaySales(n) {
   const x = Number(n) || 0;
   if (x >= 10000) return `${(x / 10000).toFixed(x >= 100000 ? 0 : 1).replace(/\.0$/, "")}万+`;
@@ -253,11 +291,12 @@ function countPlatforms(groups) {
  */
 function validateRankings(doc, platformCounts) {
   const issues = [];
-  const expected = ALL_SUBS.length * 5;
+  const expected = ALL_SUBS.reduce((sum, x) => sum + (x.topN || 5), 0);
   if (doc.totalItems !== expected) issues.push(`商品数 ${doc.totalItems} != 预期 ${expected}`);
   for (const group of doc.groups) {
     for (const sub of group.subcategories) {
-      if (sub.items.length !== 5) issues.push(`${group.name}/${sub.name} 只有 ${sub.items.length} 件`);
+      const want = sub.topN || 5;
+      if (sub.items.length !== want) issues.push(`${group.name}/${sub.name} 只有 ${sub.items.length} 件（预期 ${want}）`);
     }
   }
   if ((platformCounts.pdd || 0) < 30) issues.push(`拼多多仅 ${platformCounts.pdd || 0} 件，疑似渠道静默失败`);
@@ -366,7 +405,8 @@ export async function generateRankings({ write = true, now = new Date(), searchC
   });
   console.log(`[rankings] searched ${uniqueQueries.length} platform-keyword combinations`);
 
-  // Build 5 items per second-level subcategory, then deduplicate conversion targets.
+  // Build each second-level list (normally 5 items; TOP10 lists use 10 by sales),
+  // then deduplicate conversion targets.
   const subResults = [];
   for (const sub of ALL_SUBS) {
     const pool = [];
@@ -376,11 +416,13 @@ export async function generateRankings({ write = true, now = new Date(), searchC
         for (const item of rows) pool.push({ keyword: kw, ...item });
       }
     }
+    const limit = sub.topN || 5;
     const filtered = pool.filter((x) => matchesSub(x, sub));
-    const base = filtered.length >= 5 ? filtered : pool;
+    const base = filtered.length >= limit ? filtered : pool;
     const deduped = [...new Map(base.map((x) => [`${x.platform}:${x.goodsId}`, x])).values()];
     const medianPrice = round(median(deduped.map((x) => x.price)));
-    const chosen = pickTop(deduped, 5).map((item) => ({
+    const picked = sub.rank === "sales" ? pickTopBySales(deduped, limit) : pickTop(deduped, limit);
+    const chosen = picked.map((item) => ({
       ...item,
       belowMedianPct: medianPrice > 0 ? round((1 - item.price / medianPrice) * 100, 0) : 0,
     }));
@@ -415,6 +457,8 @@ export async function generateRankings({ write = true, now = new Date(), searchC
         ...(sub.description ? { description: sub.description } : {}),
         updatedAt: now.toISOString(),
         poolSize,
+        topN: sub.topN || 5,
+        rank: sub.rank || "value",
         stats,
         itemCount: chosen.length,
         items: chosen.map((item) => ({

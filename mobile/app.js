@@ -250,8 +250,12 @@
     });
     const items = Array.isArray(sub.items) ? sub.items : [];
     const stats = sub.stats || {};
+    const count = sub.itemCount || items.length;
+    const rule = sub.rank === "sales"
+      ? `按销量从高到低排序，取销量前 ${count} 件；`
+      : `按券后价与销量综合排序，每个细分品类 ${count} 件；`;
     const head = `<div class="rank-head"><h3>${esc(group.name)} · ${esc(sub.name)}</h3><span>${esc(rankTimeText(sub.updatedAt || group.updatedAt || state.rankings.generatedAt))}</span></div>
-      <p class="rank-note">按券后价与销量综合排序，每个细分品类 5 件；${stats.medianPrice ? `本次同类中位价 ¥${esc(money(stats.medianPrice))}，` : ""}不同规格请点进商品核对，价格、券以结算页为准。</p>`;
+      <p class="rank-note">${rule}${stats.medianPrice ? `本次同类中位价 ¥${esc(money(stats.medianPrice))}，` : ""}不同规格请点进商品核对，价格、券以结算页为准。</p>`;
     rankList.innerHTML = head + (items.length
       ? items.map(rankCardHtml).join("")
       : '<div class="rank-empty">这个品类本次没有抓到商品，换个品类看看，或直接搜商品。</div>');
